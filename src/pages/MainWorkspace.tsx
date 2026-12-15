@@ -1402,9 +1402,7 @@ export function MainWorkspace() {
       <footer className="flex shrink-0 items-center justify-between border-t border-white/12 bg-[#070707] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A9A5A0]">
         <div className="flex items-center gap-2">
           <img src={assetUrl('icons/icon-small.svg')} alt="" className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="text-[#F4F1EC]">CamaVisual Studio</span>
-          <span className="hidden sm:inline text-white/20">|</span>
-          <span className="hidden sm:inline">DARK SIGNAL · RED TRANSMISSION</span>
+          <span className="text-[#F4F1EC]">Wow! Studio</span>
         </div>
         <div className="flex items-center gap-2 ds-tabular">
           <span>{show.aspectRatio}</span>

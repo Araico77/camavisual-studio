@@ -140,17 +140,12 @@ export function HeaderBar({
           <div className="flex items-center gap-2 pr-2 border-r border-white/12">
             <img
               src={assetUrl('icons/icon-master.svg')}
-              alt="CamaVisual Studio"
+              alt="Wow! Studio"
               className="h-7 w-7 rounded-[3px] border border-[#FF2A1A]/40"
             />
-            <div className="leading-none">
-              <h1 className="text-[15px] font-extrabold uppercase tracking-[-0.02em] text-[#F4F1EC]">
-                CamaVisual Studio
-              </h1>
-              <span className="hidden sm:block text-[9px] font-semibold uppercase tracking-[0.18em] text-[#A9A5A0]">
-                RED TRANSMISSION
-              </span>
-            </div>
+            <h1 className="text-[15px] font-extrabold uppercase tracking-[-0.02em] text-[#F4F1EC]">
+              Wow! Studio
+            </h1>
           </div>
 
           <span

@@ -89,7 +89,7 @@ export function LayerEditorDrawer({
       document.fonts.add(face);
       onUpdateLayer({
         textConfig: {
-          content: layer.textConfig?.content ?? 'CAMAVISUAL STUDIO',
+          content: layer.textConfig?.content ?? 'WOW! STUDIO',
           fontFamily: `"${familyName}", sans-serif`,
           fontSize: layer.textConfig?.fontSize ?? 96,
           align: layer.textConfig?.align ?? 'center',

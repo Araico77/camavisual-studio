@@ -2,8 +2,8 @@
   "name": "camavisual-studio",
   "private": true,
   "version": "1.0.0",
-  "description": "CamaVisual Studio — Consola de visuales en tiempo real WebGL, línea de tiempo multipista y salida a escenario.",
-  "author": "CamaVisual Studio",
+  "description": "Wow! Studio — Consola de visuales en tiempo real WebGL, línea de tiempo multipista y salida a escenario.",
+  "author": "Wow! Studio",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "app.camavisual.studio",
-    "productName": "CamaVisual Studio",
+    "productName": "Wow! Studio",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -40,7 +40,7 @@
       "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "CamaVisual-Studio-Portable.exe"
+      "artifactName": "Wow-Studio-Portable.exe"
     }
   },
   "dependencies": {

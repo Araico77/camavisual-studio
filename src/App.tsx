@@ -18,11 +18,11 @@ function RouteLoadingFallback() {
     >
       <img
         src={assetUrl('icons/icon-master.svg')}
-        alt="CamaVisual Studio"
+        alt="Wow! Studio"
         className="h-14 w-14 rounded-[4px] border border-[#FF2A1A]/50"
       />
       <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#A9A5A0]">
-        SINCRONIZANDO SEÑAL · CAMAVISUAL STUDIO
+        CARGANDO · WOW! STUDIO
       </div>
     </div>
   );

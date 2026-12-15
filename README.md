@@ -1,8 +1,8 @@
-# CamaVisual Studio — DARK SIGNAL / RED TRANSMISSION
+# Wow! Studio
 
-![CamaVisual Studio — Dark Signal / Red Transmission](public/icons/og-image.png)
+![Wow! Studio](public/icons/og-image.png)
 
-Consola web de visuales en tiempo real con compositor **WebGL2/WebGL1 multi-pasada**, modo **LIVE** y **ESTUDIO** multipista, reactividad **Web Audio**, **Web MIDI**, **Control por Gestos (MediaPipe)**, **Cámaras del Público (PeerJS WebRTC)**, salida sincronizada **Stage Output (`/?stage=1`)**, biblioteca persistente en **IndexedDB + localStorage** e identidad visual **DARK SIGNAL / RED TRANSMISSION** con tipografía **Roboto Condensed** e **Icono Hexágono R**.
+Consola web de visuales en tiempo real con compositor **WebGL2/WebGL1 multi-pasada**, modo **LIVE** y **ESTUDIO** multipista, reactividad **Web Audio**, **Web MIDI**, **Control por Gestos (MediaPipe)**, **Cámaras del Público (PeerJS WebRTC)**, salida sincronizada **Stage Output (`/?stage=1`)** y biblioteca persistente en **IndexedDB + localStorage**, con tipografía **Roboto Condensed** e **Icono Hexágono R**.
 
 - **URL pública (GitHub Pages):** https://araico77.github.io/camavisual-studio/
 - **Repositorio público:** https://github.com/Araico77/camavisual-studio

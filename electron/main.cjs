@@ -122,7 +122,7 @@ function createMainWindow() {
     minWidth: 360,
     minHeight: 600,
     backgroundColor: '#070707',
-    title: 'CamaVisual Studio',
+    title: 'Wow! Studio',
     autoHideMenuBar: true,
     icon,
     webPreferences: {
@@ -141,7 +141,7 @@ function createMainWindow() {
           width: 1280,
           height: 720,
           backgroundColor: '#000000',
-          title: 'CamaVisual Studio — Stage Output',
+          title: 'Wow! Studio — Stage Output',
           autoHideMenuBar: true,
           icon,
           webPreferences: {

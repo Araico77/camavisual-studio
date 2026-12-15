@@ -112,11 +112,11 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
         <div className="inline-flex items-center gap-2.5">
           <img
             src={assetUrl('icons/icon-master.svg')}
-            alt="CamaVisual Público"
+            alt="Wow! Studio Público"
             className="h-8 w-8 rounded-[3px] border border-[#FF2A1A]/50"
           />
           <h1 className="text-lg font-extrabold uppercase tracking-[-0.02em] text-[#F4F1EC]">
-            CamaVisual Público
+            Wow! Studio Público
           </h1>
         </div>
         <p className="ds-tabular text-xs font-semibold uppercase tracking-[0.1em] text-[#A9A5A0]">

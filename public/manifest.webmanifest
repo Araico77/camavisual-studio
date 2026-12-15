@@ -1,6 +1,6 @@
 {
-  "name": "CamaVisual Studio",
-  "short_name": "CamaVisual",
+  "name": "Wow! Studio",
+  "short_name": "Wow! Studio",
   "description": "Consola de visuales en tiempo real WebGL, línea de tiempo multipista y salida a escenario.",
   "start_url": "./",
   "scope": "./",

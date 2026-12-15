@@ -63,7 +63,7 @@ export function createLayer(
     ...(generator === 'text'
       ? {
           textConfig: {
-            content: 'CAMAVISUAL STUDIO',
+            content: 'WOW! STUDIO',
             fontFamily: '"Bebas Neue", Impact, sans-serif',
             fontSize: 96,
             align: 'center' as const,
@@ -195,7 +195,7 @@ export function createDefaultShow(): Show {
 
   return {
     version: 2,
-    name: 'CamaVisual Live Show',
+    name: 'Wow! Studio Live Show',
     activeSceneId: scene1.id,
     transitionSec: 1.2,
     masterOpacity: 1,
@@ -242,7 +242,7 @@ export function createDefaultSong(show?: Show, studio?: StudioState): SongDocume
   const s = show ?? createDefaultShow();
   return {
     id: 'song-default-1',
-    title: s.name || 'CamaVisual Live Show',
+    title: s.name || 'Wow! Studio Live Show',
     artist: '',
     bpm: s.lfoBpm,
     aspectRatio: s.aspectRatio,
