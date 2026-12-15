@@ -1,0 +1,339 @@
+import type {
+  GeneratorId,
+  MediaBlobRecord,
+  Show,
+  SongDocument,
+  StudioState,
+  WorkspaceMode,
+} from '../types/visuals';
+import { createDefaultShow, createDefaultSong, createDefaultStudioState } from '../data/defaultShow';
+import { createDevMockSongs, IS_DEV_MOCK_ENABLED } from '../mocks/devMockData';
+
+export const STORAGE_KEYS = {
+  SHOW: 'camavisual_show_v2',
+  STUDIO: 'camavisual_studio_v1',
+  MODE: 'camavisual_mode_v1',
+  ACTIVE_SONG: 'camavisual_active_song_v1',
+  SONGS_FALLBACK: 'camavisual_songs_fallback_v1',
+  FAVORITE_LAYERS: 'camavisual_favorite_layers_v1',
+} as const;
+
+const DB_NAME = 'camavisual_library_v1';
+const DB_VERSION = 1;
+const STORE_SONGS = 'songs';
+const STORE_MEDIA = 'mediaBlobs';
+
+export function sanitizeShowForPersistence(show: Show): Show {
+  return {
+    ...show,
+    scenes: show.scenes.map((scene) => ({
+      ...scene,
+      layers: scene.layers.map((layer) => ({
+        ...layer,
+        videoUrl: layer.videoUrl?.startsWith('blob:') ? undefined : layer.videoUrl,
+        mediaUrl: layer.mediaUrl?.startsWith('blob:') ? undefined : layer.mediaUrl,
+      })),
+    })),
+  };
+}
+
+export function loadShowFromLocal(): Show {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SHOW);
+    if (!raw) return createDefaultShow();
+    const parsed = JSON.parse(raw) as Partial<Show>;
+    if (parsed && parsed.version === 2 && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
+      return sanitizeShowForPersistence(parsed as Show);
+    }
+  } catch {
+    // Fallback to default show
+  }
+  return createDefaultShow();
+}
+
+export function saveShowToLocal(show: Show): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.SHOW, JSON.stringify(sanitizeShowForPersistence(show)));
+  } catch {
+    // Ignore quota errors safely
+  }
+}
+
+export function loadStudioFromLocal(): StudioState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.STUDIO);
+    if (!raw) return createDefaultStudioState();
+    const parsed = JSON.parse(raw) as Partial<StudioState>;
+    if (parsed && Array.isArray(parsed.tracks) && Array.isArray(parsed.clips)) {
+      return {
+        ...createDefaultStudioState(),
+        ...parsed,
+        clips: parsed.clips.map((c) => ({
+          ...c,
+          mediaUrl: c.mediaUrl?.startsWith('blob:') ? undefined : c.mediaUrl,
+        })),
+      };
+    }
+  } catch {
+    // Fallback
+  }
+  return createDefaultStudioState();
+}
+
+export function saveStudioToLocal(studio: StudioState): void {
+  try {
+    const cleaned: StudioState = {
+      ...studio,
+      clips: studio.clips.map((c) => ({
+        ...c,
+        mediaUrl: c.mediaUrl?.startsWith('blob:') ? undefined : c.mediaUrl,
+      })),
+    };
+    localStorage.setItem(STORAGE_KEYS.STUDIO, JSON.stringify(cleaned));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function loadWorkspaceMode(): WorkspaceMode {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.MODE);
+    return raw === 'studio' ? 'studio' : 'live';
+  } catch {
+    return 'live';
+  }
+}
+
+export function saveWorkspaceMode(mode: WorkspaceMode): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.MODE, mode);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadFavoriteLayers(): GeneratorId[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.FAVORITE_LAYERS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as GeneratorId[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFavoriteLayers(favs: GeneratorId[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.FAVORITE_LAYERS, JSON.stringify(favs));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadActiveSongId(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.ACTIVE_SONG);
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveSongId(id: string): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_SONG, id);
+  } catch {
+    // Ignore
+  }
+}
+
+export function requestPersistentStorage(): void {
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      void navigator.storage.persist().catch(() => {});
+    }
+  } catch {
+    // Ignore unsupported environments
+  }
+}
+
+function openLibraryDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_SONGS)) {
+        db.createObjectStore(STORE_SONGS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_MEDIA)) {
+        const mediaStore = db.createObjectStore(STORE_MEDIA, { keyPath: 'id' });
+        mediaStore.createIndex('bySongId', 'songId', { unique: false });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('IndexedDB open error'));
+  });
+}
+
+function readSongsFallback(): SongDocument[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SONGS_FALLBACK);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SongDocument[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSongsFallback(songs: SongDocument[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.SONGS_FALLBACK, JSON.stringify(songs));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export async function loadAllSongs(): Promise<SongDocument[]> {
+  try {
+    const db = await openLibraryDb();
+    const songs = await new Promise<SongDocument[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_SONGS, 'readonly');
+      const store = tx.objectStore(STORE_SONGS);
+      const req = store.getAll();
+      req.onsuccess = () => resolve((req.result as SongDocument[]) ?? []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    if (songs.length > 0) {
+      return songs.sort((a, b) => b.updatedAt - a.updatedAt);
+    }
+  } catch {
+    const fb = readSongsFallback();
+    if (fb.length > 0) return fb;
+  }
+
+  if (IS_DEV_MOCK_ENABLED) {
+    const mocks = createDevMockSongs();
+    for (const s of mocks) {
+      await saveSong(s);
+    }
+    return mocks;
+  }
+
+  const initial = createDefaultSong(loadShowFromLocal(), loadStudioFromLocal());
+  await saveSong(initial);
+  return [initial];
+}
+
+export async function saveSong(song: SongDocument): Promise<void> {
+  const sanitized: SongDocument = {
+    ...song,
+    show: sanitizeShowForPersistence(song.show),
+    updatedAt: Date.now(),
+  };
+
+  try {
+    const db = await openLibraryDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_SONGS, 'readwrite');
+      tx.objectStore(STORE_SONGS).put(sanitized);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // Fallback to localStorage array
+  }
+
+  const fb = readSongsFallback();
+  const idx = fb.findIndex((s) => s.id === sanitized.id);
+  if (idx >= 0) fb[idx] = sanitized;
+  else fb.unshift(sanitized);
+  writeSongsFallback(fb);
+}
+
+export async function deleteSong(songId: string): Promise<void> {
+  try {
+    const db = await openLibraryDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE_SONGS, STORE_MEDIA], 'readwrite');
+      tx.objectStore(STORE_SONGS).delete(songId);
+      const idx = tx.objectStore(STORE_MEDIA).index('bySongId');
+      const cursorReq = idx.openCursor(IDBKeyRange.only(songId));
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (cursor) {
+          cursor.delete();
+          cursor.continue();
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // Ignore
+  }
+
+  const fb = readSongsFallback().filter((s) => s.id !== songId);
+  writeSongsFallback(fb);
+}
+
+export async function saveMediaBlob(record: MediaBlobRecord): Promise<void> {
+  const db = await openLibraryDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_MEDIA, 'readwrite');
+    tx.objectStore(STORE_MEDIA).put({
+      id: record.id,
+      songId: record.songId,
+      kind: record.kind,
+      name: record.name,
+      durationSec: record.durationSec,
+      peaks: record.peaks,
+      blob: record.blob,
+    });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+export async function loadMediaBlobsForSong(songId: string): Promise<MediaBlobRecord[]> {
+  try {
+    const db = await openLibraryDb();
+    const records = await new Promise<MediaBlobRecord[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readonly');
+      const idx = tx.objectStore(STORE_MEDIA).index('bySongId');
+      const req = idx.getAll(IDBKeyRange.only(songId));
+      req.onsuccess = () => resolve((req.result as MediaBlobRecord[]) ?? []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return records.map((rec) => ({
+      ...rec,
+      url: URL.createObjectURL(rec.blob),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteMediaBlob(mediaId: string): Promise<void> {
+  try {
+    const db = await openLibraryDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readwrite');
+      tx.objectStore(STORE_MEDIA).delete(mediaId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // Ignore
+  }
+}

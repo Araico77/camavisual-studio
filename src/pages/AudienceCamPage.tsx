@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, Radio, RefreshCw, VideoOff } from 'lucide-react';
+import { AudienceMobileClient } from '../services/audienceRtc';
+import { assetUrl } from '../utils/assetUrl';
+
+interface AudienceCamPageProps {
+  sessionCode: string;
+}
+
+export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [camStatus, setCamStatus] = useState<
+    'requesting' | 'ready' | 'connecting' | 'live' | 'error'
+  >('requesting');
+  const [statusLabel, setStatusLabel] = useState('Solicitando acceso a la cámara…');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [streaming, setStreaming] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const clientRef = useRef<AudienceMobileClient | null>(null);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }, []);
+
+  const initCamera = useCallback(
+    async (mode: 'environment' | 'user') => {
+      stopCamera();
+      setCamStatus('requesting');
+      setStatusLabel('Solicitando acceso a la cámara…');
+      setErrorMsg(null);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: mode },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 24, max: 24 },
+          },
+          audio: false,
+        });
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        setCamStatus('ready');
+        setStatusLabel('Listo para transmitir');
+      } catch {
+        setCamStatus('error');
+        setStatusLabel('Cámara no disponible');
+        setErrorMsg('Permiso de cámara denegado.');
+      }
+    },
+    [stopCamera],
+  );
+
+  useEffect(() => {
+    clientRef.current = new AudienceMobileClient();
+    void initCamera(facingMode);
+    return () => {
+      clientRef.current?.disconnect();
+      stopCamera();
+    };
+  }, [initCamera, stopCamera, facingMode]);
+
+  const handleFlipCamera = async () => {
+    const next = facingMode === 'environment' ? 'user' : 'environment';
+    try {
+      setFacingMode(next);
+    } catch {
+      setErrorMsg('No se pudo cambiar de cámara en este dispositivo.');
+    }
+  };
+
+  const handleToggleStream = async () => {
+    if (streaming) {
+      clientRef.current?.disconnect();
+      setStreaming(false);
+      setCamStatus('ready');
+      setStatusLabel('Listo para transmitir');
+      return;
+    }
+    if (!streamRef.current) {
+      await initCamera(facingMode);
+      if (!streamRef.current) return;
+    }
+    setErrorMsg(null);
+    await clientRef.current?.connectAndStream(sessionCode, streamRef.current, (state, msg) => {
+      if (state === 'connecting') {
+        setCamStatus('connecting');
+        setStatusLabel('Conectando con el escenario...');
+      } else if (state === 'connected') {
+        setStreaming(true);
+        setCamStatus('live');
+        setStatusLabel('Disponible · Conectado');
+      } else {
+        setStreaming(false);
+        setCamStatus('error');
+        setErrorMsg(msg || 'Error al conectar con el escenario.');
+      }
+    });
+  };
+
+  return (
+    <main className="ds-shell-bg flex min-h-screen flex-col items-center justify-between p-4 text-[#F4F1EC]">
+      {/* Header */}
+      <header className="w-full max-w-md space-y-1 text-center pt-2">
+        <div className="inline-flex items-center gap-2.5">
+          <img
+            src={assetUrl('icons/icon-master.svg')}
+            alt="CamaVisual Público"
+            className="h-8 w-8 rounded-[3px] border border-[#FF2A1A]/50"
+          />
+          <h1 className="text-lg font-extrabold uppercase tracking-[-0.02em] text-[#F4F1EC]">
+            CamaVisual Público
+          </h1>
+        </div>
+        <p className="ds-tabular text-xs font-semibold uppercase tracking-[0.1em] text-[#A9A5A0]">
+          Sesión <span className="text-[#FF2A1A]">{sessionCode}</span> · {statusLabel}
+        </p>
+      </header>
+
+      {/* Camera Preview with Hexágono R Unavailable Placeholder */}
+      <div className="my-4 w-full max-w-md overflow-hidden rounded-[6px] border border-[#A80D12] bg-[#070707] shadow-2xl">
+        <div className="relative aspect-[4/3] w-full bg-[#070707]">
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            className="h-full w-full object-cover"
+          />
+          {camStatus === 'error' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#070707]/95 p-6 text-center">
+              <img
+                src={assetUrl('icons/icon-master.svg')}
+                alt=""
+                className="h-12 w-12 opacity-90"
+                aria-hidden="true"
+              />
+              <VideoOff className="h-5 w-5 text-[#FF4D4D]" aria-hidden="true" />
+              <p className="text-xs font-medium text-[#F4F1EC]">{errorMsg}</p>
+              <button
+                type="button"
+                onClick={() => void initCamera(facingMode)}
+                className="ds-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-4 py-2 text-xs font-bold uppercase tracking-[0.08em]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reintentar permiso</span>
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center justify-between border-t border-white/12 bg-[#0D0D0F] px-3 py-2 text-[11px] text-[#A9A5A0]">
+          <span className="ds-tabular">640×480 · 15–24 FPS · Solo vídeo</span>
+          <span className="font-bold uppercase tracking-[0.08em] text-[#F4F1EC]">
+            {facingMode === 'environment' ? 'Cámara Trasera' : 'Cámara Frontal'}
+          </span>
+        </div>
+      </div>
+
+      {/* Action Controls (>= 44px touch targets) */}
+      <div className="w-full max-w-md space-y-2.5 pb-4">
+        <button
+          type="button"
+          onClick={() => void handleToggleStream()}
+          className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[4px] border text-sm font-extrabold uppercase tracking-[0.1em] transition-colors ${
+            streaming
+              ? 'border-[#FF2A1A] bg-[#5E0B10] text-white hover:bg-[#A80D12]'
+              : 'ds-btn-primary'
+          }`}
+        >
+          <Radio className="h-4 w-4" aria-hidden="true" />
+          <span>{streaming ? 'Detener transmisión' : 'Comenzar transmisión'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleFlipCamera()}
+          className="ds-btn-secondary flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] text-xs font-bold uppercase tracking-[0.08em]"
+        >
+          <Camera className="h-4 w-4 text-[#FF2A1A]" aria-hidden="true" />
+          <span>{facingMode === 'environment' ? 'Cámara Trasera (Cambiar)' : 'Cámara Frontal (Cambiar)'}</span>
+        </button>
+      </div>
+    </main>
+  );
+}

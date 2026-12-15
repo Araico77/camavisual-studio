@@ -1,0 +1,17 @@
+node_modules
+dist
+release
+.env
+.env.local
+.env.*.local
+*.log
+*.tmp
+*.bak
+*.tsbuildinfo
+*.pem
+*.key
+*.p12
+*credentials*.json
+service-account*.json
+.DS_Store
+Thumbs.db

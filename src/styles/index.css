@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+@theme {
+  /* Familia tipográfica única global: Roboto Condensed */
+  --font-sans: "Roboto Condensed", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-mono: "Roboto Condensed", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  /* Paleta DARK SIGNAL / RED TRANSMISSION */
+  --color-ds-bg: #070707;
+  --color-ds-bg-secondary: #0D0D0F;
+  --color-ds-surface: #151517;
+  --color-ds-interactive: #1C1C1F;
+  --color-ds-red: #FF2A1A;
+  --color-ds-red-deep: #A80D12;
+  --color-ds-red-muted: #5E0B10;
+  --color-ds-ink: #F4F1EC;
+  --color-ds-muted: #A9A5A0;
+  --color-ds-success: #50C878;
+  --color-ds-warning: #FFB020;
+  --color-ds-error: #FF4D4D;
+
+  /* Radios contenidos 2–6 px */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+}
+
+:root {
+  --ds-bg-primary: #070707;
+  --ds-bg-secondary: #0D0D0F;
+  --ds-surface-elevated: #151517;
+  --ds-surface-interactive: #1C1C1F;
+  --ds-red-signal: #FF2A1A;
+  --ds-red-deep: #A80D12;
+  --ds-red-muted: #5E0B10;
+  --ds-ink-primary: #F4F1EC;
+  --ds-ink-secondary: #A9A5A0;
+  --ds-line: rgba(255, 255, 255, 0.12);
+  --ds-line-red: rgba(255, 42, 26, 0.42);
+  --ds-success: #50C878;
+  --ds-warning: #FFB020;
+  --ds-error: #FF4D4D;
+  --ds-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ds-duration: 180ms;
+  --ds-title-fluid: clamp(0.95rem, 0.9rem + 0.35vw, 1.15rem);
+  --ds-hero-fluid: clamp(1.25rem, 1.05rem + 1.1vw, 2rem);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--ds-bg-primary);
+    color: var(--ds-ink-primary);
+    font-family: "Roboto Condensed", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    line-height: 1.5;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  /* Datos técnicos con variante tabular en Roboto Condensed 500 */
+  .font-mono,
+  .ds-tabular {
+    font-family: "Roboto Condensed", system-ui, -apple-system, "Segoe UI", Arial, sans-serif !important;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+  }
+
+  /* Foco visible de alto contraste en Rojo Señal */
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ds-red-signal);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+}
+
+/* Atmósfera sutil Dark Signal: gradiente radial rojo + micro-retícula editorial + scanline imperceptible */
+.ds-shell-bg {
+  background-color: var(--ds-bg-primary);
+  background-image:
+    radial-gradient(ellipse 68% 44% at 50% 0%, rgba(168, 13, 18, 0.14), transparent 72%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+.ds-scanlines::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(255, 255, 255, 0.012) 4px
+  );
+  opacity: 0.55;
+}
+
+@keyframes dsSignalPulse {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(255, 42, 26, 0.55);
+  }
+  50% {
+    opacity: 0.72;
+    box-shadow: 0 0 0 4px rgba(255, 42, 26, 0);
+  }
+}
+
+.ds-signal-dot {
+  animation: dsSignalPulse 2.2s var(--ds-ease) infinite;
+}
+
+/* Botones estandarizados Dark Signal (WCAG AA >= 4.5:1 con texto blanco #F4F1EC) */
+.ds-btn-primary {
+  background-color: var(--ds-red-deep);
+  border: 1px solid var(--ds-red-signal);
+  color: #FFFFFF;
+  transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease), transform var(--ds-duration) var(--ds-ease);
+}
+
+.ds-btn-primary:hover:not(:disabled) {
+  background-color: #C91612;
+  border-color: var(--ds-red-signal);
+}
+
+.ds-btn-primary:active:not(:disabled) {
+  background-color: var(--ds-red-muted);
+  transform: translateY(0.5px);
+}
+
+.ds-btn-secondary {
+  background-color: transparent;
+  border: 1px solid var(--ds-line);
+  color: var(--ds-ink-primary);
+  transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease), color var(--ds-duration) var(--ds-ease);
+}
+
+.ds-btn-secondary:hover:not(:disabled) {
+  background-color: var(--ds-surface-interactive);
+  border-color: rgba(255, 42, 26, 0.5);
+  color: #FFFFFF;
+}
+
+/* Sliders de consola analógica / señal roja */
+input[type="range"].cv-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 20px;
+}
+
+input[type="range"].cv-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+input[type="range"].cv-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border-radius: 2px;
+  background: var(--ds-red-signal);
+  border: 1px solid var(--ds-ink-primary);
+  box-shadow: 0 0 8px rgba(255, 42, 26, 0.45);
+  transition: transform var(--ds-duration) var(--ds-ease), background-color var(--ds-duration) var(--ds-ease);
+}
+
+input[type="range"].cv-slider:hover::-webkit-slider-thumb {
+  background: #FF4D4D;
+  transform: scale(1.14);
+}
+
+input[type="range"].cv-slider::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+input[type="range"].cv-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--ds-red-signal);
+  border: 1px solid var(--ds-ink-primary);
+}
+
+/* Scrollbars sobrios */
+.cv-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.cv-scroll::-webkit-scrollbar-track {
+  background: #070707;
+}
+
+.cv-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+}
+
+.cv-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--ds-red-deep);
+}
+
+/* Respeto estricto a prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ds-scanlines::after {
+    display: none;
+  }
+}

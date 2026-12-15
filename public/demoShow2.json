@@ -1,0 +1,7790 @@
+{
+  "version": 2,
+  "name": "DemoShow 2 · LFO 60",
+  "activeSceneId": "demo2-scene-01",
+  "transitionSec": 1.2,
+  "masterOpacity": 1,
+  "blackout": false,
+  "lfoBpm": 126,
+  "audioReactivity": 0.65,
+  "audioSmooth": 0.72,
+  "aspectRatio": "16:9",
+  "palette": [
+    "#38b6ff",
+    "#0818a8",
+    "#e2e8f0",
+    "#0b1220"
+  ],
+  "scenes": [
+    {
+      "id": "demo2-scene-01",
+      "name": "01 · Líneas Paralelas Difusas LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1,
+      "transitionType": "crossfade",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0.15,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-01-a",
+          "name": "Líneas Paralelas Difusas",
+          "generator": "parallelLines",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 0.75,
+            "scale": 0.85,
+            "density": 0.8,
+            "intensity": 0.95,
+            "distortion": 0.2,
+            "colorShift": 0
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-01-a",
+              "type": "shapeMask",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-01-b",
+          "name": "Haces Radiales Difusos",
+          "generator": "radialBeams",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-01-b",
+              "type": "pixelate",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-02",
+      "name": "02 · Interferencia Moiré LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "fadeBlack",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-02-a",
+          "name": "Interferencia Moiré",
+          "generator": "moireLines",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.05,
+            "density": 0.95,
+            "intensity": 1.07,
+            "distortion": 0.35,
+            "colorShift": 0.1
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-02-a",
+              "type": "kaleidoscope",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-02-b",
+          "name": "Fractal Geométrico KIFS",
+          "generator": "fractalKifs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-03",
+      "name": "03 · Teselación Geométrica LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "cut",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-03-a",
+          "name": "Teselación Geométrica",
+          "generator": "geoTessellation",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.25,
+            "density": 1.1,
+            "intensity": 1.19,
+            "distortion": 0.5,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-03-a",
+              "type": "glitch",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-03-b",
+          "name": "Vortex Neon Tunnel",
+          "generator": "tunnel",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-03-b",
+              "type": "bloom",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-04",
+      "name": "04 · Mosaico Bauhaus LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "wipeLeft",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-04-a",
+          "name": "Mosaico Bauhaus",
+          "generator": "bauhausArcs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.45,
+            "density": 1.25,
+            "intensity": 0.95,
+            "distortion": 0.65,
+            "colorShift": 0.3
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-04-a",
+              "type": "hueShift",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-04-b",
+          "name": "Reacción-Difusión",
+          "generator": "reaction",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-05",
+      "name": "05 · Bloques / Retícula 3D LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "wipeRight",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-05-a",
+          "name": "Bloques / Retícula 3D",
+          "generator": "bricks3d",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 1.47,
+            "scale": 0.85,
+            "density": 1.4,
+            "intensity": 1.07,
+            "distortion": 0.2,
+            "colorShift": 0.4
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-05-a",
+              "type": "pixelate",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-05-b",
+          "name": "Partículas Bokeh",
+          "generator": "bokeh",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-05-b",
+              "type": "twist",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-06",
+      "name": "06 · Haces Radiales Difusos LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1.8,
+      "transitionType": "wipeUp",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-06-a",
+          "name": "Haces Radiales Difusos",
+          "generator": "radialBeams",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.05,
+            "density": 0.8,
+            "intensity": 1.19,
+            "distortion": 0.35,
+            "colorShift": 0.5
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-06-a",
+              "type": "mirror",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-06-b",
+          "name": "Color / Gradient Background",
+          "generator": "background",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-07",
+      "name": "07 · Sacred Polygon LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "zoom",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0.15,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-07-a",
+          "name": "Sacred Polygon",
+          "generator": "polygon",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.25,
+            "density": 0.95,
+            "intensity": 0.95,
+            "distortion": 0.5,
+            "colorShift": 0.6
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-07-a",
+              "type": "vignetteGlow",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-07-b",
+          "name": "Bloques / Retícula 3D",
+          "generator": "bricks3d",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-07-b",
+              "type": "shapeMask",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-08",
+      "name": "08 · Animated Glow Grid LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "iris",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-08-a",
+          "name": "Animated Glow Grid",
+          "generator": "glowGrid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.45,
+            "density": 1.1,
+            "intensity": 1.07,
+            "distortion": 0.65,
+            "colorShift": 0.7
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-08-a",
+              "type": "flagWave",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-08-b",
+          "name": "Lissajous Ribbon",
+          "generator": "lissajous",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-09",
+      "name": "09 · Laser Synth Grid LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "glitch",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-09-a",
+          "name": "Laser Synth Grid",
+          "generator": "laserGrid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 1.29,
+            "scale": 0.85,
+            "density": 1.25,
+            "intensity": 1.19,
+            "distortion": 0.2,
+            "colorShift": 0.8
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-09-a",
+              "type": "trails",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-09-b",
+          "name": "Neon Flow Snake",
+          "generator": "neonSnake",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-09-b",
+              "type": "vignetteGlow",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-10",
+      "name": "10 · Pulse Sonar Rings LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "pixelDissolve",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-10-a",
+          "name": "Pulse Sonar Rings",
+          "generator": "cyberRings",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.05,
+            "density": 1.4,
+            "intensity": 0.95,
+            "distortion": 0.35,
+            "colorShift": 0.9
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-10-a",
+              "type": "filmLook",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-10-b",
+          "name": "Ferrofluido Magnético",
+          "generator": "ferrofluid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-11",
+      "name": "11 · Sacred Mandala LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1.4,
+      "transitionType": "lumaWipe",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-11-a",
+          "name": "Sacred Mandala",
+          "generator": "mandala",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.25,
+            "density": 0.8,
+            "intensity": 1.07,
+            "distortion": 0.5,
+            "colorShift": 0
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-11-a",
+              "type": "bloom",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-11-b",
+          "name": "Cáusticas de Agua",
+          "generator": "caustics",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-11-b",
+              "type": "radialBlur",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-12",
+      "name": "12 · Lissajous Ribbon LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "radialWipe",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-12-a",
+          "name": "Lissajous Ribbon",
+          "generator": "lissajous",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.45,
+            "density": 0.95,
+            "intensity": 1.19,
+            "distortion": 0.65,
+            "colorShift": 0.1
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-12-a",
+              "type": "colorGrade",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-12-b",
+          "name": "Terreno Topográfico 3D",
+          "generator": "terrain",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-13",
+      "name": "13 · Fractal Geométrico KIFS LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "crossfade",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0.15,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-13-a",
+          "name": "Fractal Geométrico KIFS",
+          "generator": "fractalKifs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 1.11,
+            "scale": 0.85,
+            "density": 1.1,
+            "intensity": 0.95,
+            "distortion": 0.2,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-13-a",
+              "type": "radialBlur",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-13-b",
+          "name": "Mosaico Bauhaus",
+          "generator": "bauhausArcs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-13-b",
+              "type": "sobelGlow",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-14",
+      "name": "14 · Fractal Julia Orgánico LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "fadeBlack",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-14-a",
+          "name": "Fractal Julia Orgánico",
+          "generator": "fractalJulia",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.05,
+            "density": 1.25,
+            "intensity": 1.07,
+            "distortion": 0.35,
+            "colorShift": 0.3
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-14-a",
+              "type": "chromaKey",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-14-b",
+          "name": "Sacred Mandala",
+          "generator": "mandala",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-15",
+      "name": "15 · Audio Spectrum LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "cut",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-15-a",
+          "name": "Audio Spectrum",
+          "generator": "spectrum",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.25,
+            "density": 1.4,
+            "intensity": 1.19,
+            "distortion": 0.5,
+            "colorShift": 0.4
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-15-a",
+              "type": "strobe",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-15-b",
+          "name": "Electric Arcs",
+          "generator": "lightning",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-15-b",
+              "type": "glitch",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-16",
+      "name": "16 · Waveform Scope LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1,
+      "transitionType": "wipeLeft",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-16-a",
+          "name": "Waveform Scope",
+          "generator": "waveform",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.45,
+            "density": 0.8,
+            "intensity": 0.95,
+            "distortion": 0.65,
+            "colorShift": 0.5
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-16-a",
+              "type": "fisheye",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-16-b",
+          "name": "Enredadera Botánica",
+          "generator": "botanicalVine",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-17",
+      "name": "17 · Ondas de Impacto LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "wipeRight",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-17-a",
+          "name": "Ondas de Impacto",
+          "generator": "ripples",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 0.93,
+            "scale": 0.85,
+            "density": 0.95,
+            "intensity": 1.07,
+            "distortion": 0.2,
+            "colorShift": 0.6
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-17-a",
+              "type": "twist",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-17-b",
+          "name": "Niebla Volumétrica",
+          "generator": "fog",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-17-b",
+              "type": "trails",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-18",
+      "name": "18 · Electric Arcs LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "wipeUp",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-18-a",
+          "name": "Electric Arcs",
+          "generator": "lightning",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.05,
+            "density": 1.1,
+            "intensity": 1.19,
+            "distortion": 0.35,
+            "colorShift": 0.7
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-18-a",
+              "type": "thermal",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-18-b",
+          "name": "Hyperspace Stars",
+          "generator": "starfield",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-19",
+      "name": "19 · Neon Flow Snake LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "zoom",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0.15,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-19-a",
+          "name": "Neon Flow Snake",
+          "generator": "neonSnake",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.25,
+            "density": 1.25,
+            "intensity": 0.95,
+            "distortion": 0.5,
+            "colorShift": 0.8
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-19-a",
+              "type": "sobelGlow",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-19-b",
+          "name": "Teselación Geométrica",
+          "generator": "geoTessellation",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-19-b",
+              "type": "strobe",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-20",
+      "name": "20 · Vortex Neon Tunnel LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "iris",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-20-a",
+          "name": "Vortex Neon Tunnel",
+          "generator": "tunnel",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.45,
+            "density": 1.4,
+            "intensity": 1.07,
+            "distortion": 0.65,
+            "colorShift": 0.9
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-20-a",
+              "type": "halftone",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-20-b",
+          "name": "Pulse Sonar Rings",
+          "generator": "cyberRings",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-21",
+      "name": "21 · Floresta LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1.8,
+      "transitionType": "glitch",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-21-a",
+          "name": "Floresta",
+          "generator": "floresta",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 0.75,
+            "scale": 0.85,
+            "density": 0.8,
+            "intensity": 1.19,
+            "distortion": 0.2,
+            "colorShift": 0
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-21-a",
+              "type": "vhs",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-21-b",
+          "name": "Ondas de Impacto",
+          "generator": "ripples",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-21-b",
+              "type": "vhs",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-22",
+      "name": "22 · Floresta 2 LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "pixelDissolve",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-22-a",
+          "name": "Floresta 2",
+          "generator": "floresta2",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.05,
+            "density": 0.95,
+            "intensity": 0.95,
+            "distortion": 0.35,
+            "colorShift": 0.1
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-22-a",
+              "type": "invertThreshold",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-22-b",
+          "name": "Burbujas en Agua",
+          "generator": "waterBubbles",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-23",
+      "name": "23 · Peces de Colores LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "lumaWipe",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-23-a",
+          "name": "Peces de Colores",
+          "generator": "koiFish",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.25,
+            "density": 1.1,
+            "intensity": 1.07,
+            "distortion": 0.5,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-23-a",
+              "type": "shapeMask",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-23-b",
+          "name": "Tinta en Agua / Gota",
+          "generator": "droplet",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-23-b",
+              "type": "pixelate",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-24",
+      "name": "24 · Burbujas en Agua LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "radialWipe",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-24-a",
+          "name": "Burbujas en Agua",
+          "generator": "waterBubbles",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.45,
+            "density": 1.25,
+            "intensity": 1.19,
+            "distortion": 0.65,
+            "colorShift": 0.3
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-24-a",
+              "type": "kaleidoscope",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-24-b",
+          "name": "Cuerpos Celestes",
+          "generator": "celestial",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-25",
+      "name": "25 · Enredadera Botánica LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "crossfade",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0.15,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-25-a",
+          "name": "Enredadera Botánica",
+          "generator": "botanicalVine",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 1.47,
+            "scale": 0.85,
+            "density": 1.4,
+            "intensity": 0.95,
+            "distortion": 0.2,
+            "colorShift": 0.4
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-25-a",
+              "type": "glitch",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-25-b",
+          "name": "Interferencia Moiré",
+          "generator": "moireLines",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-25-b",
+              "type": "bloom",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-26",
+      "name": "26 · Ferrofluido Magnético LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1.4,
+      "transitionType": "fadeBlack",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-26-a",
+          "name": "Ferrofluido Magnético",
+          "generator": "ferrofluid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.05,
+            "density": 0.8,
+            "intensity": 1.07,
+            "distortion": 0.35,
+            "colorShift": 0.5
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-26-a",
+              "type": "hueShift",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-26-b",
+          "name": "Laser Synth Grid",
+          "generator": "laserGrid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-27",
+      "name": "27 · Reacción-Difusión LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "cut",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-27-a",
+          "name": "Reacción-Difusión",
+          "generator": "reaction",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.25,
+            "density": 0.95,
+            "intensity": 1.19,
+            "distortion": 0.5,
+            "colorShift": 0.6
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-27-a",
+              "type": "pixelate",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-27-b",
+          "name": "Waveform Scope",
+          "generator": "waveform",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-27-b",
+              "type": "twist",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-28",
+      "name": "28 · Flujo Laminar LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "wipeLeft",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-28-a",
+          "name": "Flujo Laminar",
+          "generator": "curlFlow",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.45,
+            "density": 1.1,
+            "intensity": 0.95,
+            "distortion": 0.65,
+            "colorShift": 0.7
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-28-a",
+              "type": "mirror",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-28-b",
+          "name": "Peces de Colores",
+          "generator": "koiFish",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-29",
+      "name": "29 · Dunas 3D LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "wipeRight",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-29-a",
+          "name": "Dunas 3D",
+          "generator": "dunesMesh",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 1.29,
+            "scale": 0.85,
+            "density": 1.25,
+            "intensity": 1.07,
+            "distortion": 0.2,
+            "colorShift": 0.8
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-29-a",
+              "type": "vignetteGlow",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-29-b",
+          "name": "Esferas y Tinta 3D",
+          "generator": "beads3d",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-29-b",
+              "type": "shapeMask",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-30",
+      "name": "30 · Esferas y Tinta 3D LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "wipeUp",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-30-a",
+          "name": "Esferas y Tinta 3D",
+          "generator": "beads3d",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.05,
+            "density": 1.4,
+            "intensity": 1.19,
+            "distortion": 0.35,
+            "colorShift": 0.9
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-30-a",
+              "type": "flagWave",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-30-b",
+          "name": "Liquid Metaballs",
+          "generator": "metaballs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-31",
+      "name": "31 · Tinta en Agua / Gota LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1,
+      "transitionType": "zoom",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0.15,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-31-a",
+          "name": "Tinta en Agua / Gota",
+          "generator": "droplet",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.25,
+            "density": 0.8,
+            "intensity": 0.95,
+            "distortion": 0.5,
+            "colorShift": 0
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-31-a",
+              "type": "trails",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-31-b",
+          "name": "Líneas Paralelas Difusas",
+          "generator": "parallelLines",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-31-b",
+              "type": "vignetteGlow",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-32",
+      "name": "32 · Niebla Volumétrica LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "iris",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-32-a",
+          "name": "Niebla Volumétrica",
+          "generator": "fog",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.45,
+            "density": 0.95,
+            "intensity": 1.07,
+            "distortion": 0.65,
+            "colorShift": 0.1
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-32-a",
+              "type": "filmLook",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-32-b",
+          "name": "Animated Glow Grid",
+          "generator": "glowGrid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-33",
+      "name": "33 · Cáusticas de Agua LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "glitch",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-33-a",
+          "name": "Cáusticas de Agua",
+          "generator": "caustics",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 1.11,
+            "scale": 0.85,
+            "density": 1.1,
+            "intensity": 1.19,
+            "distortion": 0.2,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-33-a",
+              "type": "bloom",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-33-b",
+          "name": "Audio Spectrum",
+          "generator": "spectrum",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-33-b",
+              "type": "radialBlur",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-34",
+      "name": "34 · Partículas Bokeh LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "pixelDissolve",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-34-a",
+          "name": "Partículas Bokeh",
+          "generator": "bokeh",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.05,
+            "density": 1.25,
+            "intensity": 0.95,
+            "distortion": 0.35,
+            "colorShift": 0.3
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-34-a",
+              "type": "colorGrade",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-34-b",
+          "name": "Floresta 2",
+          "generator": "floresta2",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-35",
+      "name": "35 · Aurora Ribbons LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "lumaWipe",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-35-a",
+          "name": "Aurora Ribbons",
+          "generator": "aurora",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.25,
+            "density": 1.4,
+            "intensity": 1.07,
+            "distortion": 0.5,
+            "colorShift": 0.4
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-35-a",
+              "type": "radialBlur",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-35-b",
+          "name": "Dunas 3D",
+          "generator": "dunesMesh",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-35-b",
+              "type": "sobelGlow",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-36",
+      "name": "36 · Liquid Plasma LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1.8,
+      "transitionType": "radialWipe",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-36-a",
+          "name": "Liquid Plasma",
+          "generator": "plasma",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.45,
+            "density": 0.8,
+            "intensity": 1.19,
+            "distortion": 0.65,
+            "colorShift": 0.5
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-36-a",
+              "type": "chromaKey",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-36-b",
+          "name": "Liquid Plasma",
+          "generator": "plasma",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-37",
+      "name": "37 · Liquid Metaballs LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "crossfade",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0.15,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-37-a",
+          "name": "Liquid Metaballs",
+          "generator": "metaballs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 0.93,
+            "scale": 0.85,
+            "density": 0.95,
+            "intensity": 0.95,
+            "distortion": 0.2,
+            "colorShift": 0.6
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-37-a",
+              "type": "strobe",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-37-b",
+          "name": "Custom GLSL Shader",
+          "generator": "custom",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-37-b",
+              "type": "glitch",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-38",
+      "name": "38 · Cuerpos Celestes LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "fadeBlack",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-38-a",
+          "name": "Cuerpos Celestes",
+          "generator": "celestial",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.05,
+            "density": 1.1,
+            "intensity": 1.07,
+            "distortion": 0.35,
+            "colorShift": 0.7
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-38-a",
+              "type": "fisheye",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-38-b",
+          "name": "Sacred Polygon",
+          "generator": "polygon",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-39",
+      "name": "39 · Hyperspace Stars LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "cut",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-39-a",
+          "name": "Hyperspace Stars",
+          "generator": "starfield",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.25,
+            "density": 1.25,
+            "intensity": 1.19,
+            "distortion": 0.5,
+            "colorShift": 0.8
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-39-a",
+              "type": "twist",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-39-b",
+          "name": "Fractal Julia Orgánico",
+          "generator": "fractalJulia",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-39-b",
+              "type": "trails",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-40",
+      "name": "40 · Terreno Topográfico 3D LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "wipeLeft",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-40-a",
+          "name": "Terreno Topográfico 3D",
+          "generator": "terrain",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.45,
+            "density": 1.4,
+            "intensity": 0.95,
+            "distortion": 0.65,
+            "colorShift": 0.9
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-40-a",
+              "type": "thermal",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-40-b",
+          "name": "Floresta",
+          "generator": "floresta",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-41",
+      "name": "41 · Color / Gradient Background LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1.4,
+      "transitionType": "wipeRight",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-41-a",
+          "name": "Color / Gradient Background",
+          "generator": "background",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 0.75,
+            "scale": 0.85,
+            "density": 0.8,
+            "intensity": 1.07,
+            "distortion": 0.2,
+            "colorShift": 0
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-41-a",
+              "type": "sobelGlow",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-41-b",
+          "name": "Flujo Laminar",
+          "generator": "curlFlow",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-41-b",
+              "type": "strobe",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-42",
+      "name": "42 · Texto / Título LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "wipeUp",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-42-a",
+          "name": "Texto / Título",
+          "generator": "text",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.05,
+            "density": 0.95,
+            "intensity": 1.19,
+            "distortion": 0.35,
+            "colorShift": 0.1
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-42-a",
+              "type": "halftone",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-42-b",
+          "name": "Aurora Ribbons",
+          "generator": "aurora",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-43",
+      "name": "43 · Custom GLSL Shader LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "zoom",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0.15,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-43-a",
+          "name": "Custom GLSL Shader",
+          "generator": "custom",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.25,
+            "density": 1.1,
+            "intensity": 0.95,
+            "distortion": 0.5,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-43-a",
+              "type": "vhs",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-43-b",
+          "name": "Texto / Título",
+          "generator": "text",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-43-b",
+              "type": "vhs",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-44",
+      "name": "44 · Líneas Paralelas Difusas LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "iris",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-44-a",
+          "name": "Líneas Paralelas Difusas",
+          "generator": "parallelLines",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.45,
+            "density": 1.25,
+            "intensity": 1.07,
+            "distortion": 0.65,
+            "colorShift": 0.3
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-44-a",
+              "type": "invertThreshold",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-44-b",
+          "name": "Haces Radiales Difusos",
+          "generator": "radialBeams",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-45",
+      "name": "45 · Interferencia Moiré LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "glitch",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-45-a",
+          "name": "Interferencia Moiré",
+          "generator": "moireLines",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 1.47,
+            "scale": 0.85,
+            "density": 1.4,
+            "intensity": 1.19,
+            "distortion": 0.2,
+            "colorShift": 0.4
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-45-a",
+              "type": "shapeMask",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-45-b",
+          "name": "Fractal Geométrico KIFS",
+          "generator": "fractalKifs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-45-b",
+              "type": "pixelate",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-46",
+      "name": "46 · Teselación Geométrica LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1,
+      "transitionType": "pixelDissolve",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-46-a",
+          "name": "Teselación Geométrica",
+          "generator": "geoTessellation",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.05,
+            "density": 0.8,
+            "intensity": 0.95,
+            "distortion": 0.35,
+            "colorShift": 0.5
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-46-a",
+              "type": "kaleidoscope",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-46-b",
+          "name": "Vortex Neon Tunnel",
+          "generator": "tunnel",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-47",
+      "name": "47 · Mosaico Bauhaus LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "lumaWipe",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-47-a",
+          "name": "Mosaico Bauhaus",
+          "generator": "bauhausArcs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.25,
+            "density": 0.95,
+            "intensity": 1.07,
+            "distortion": 0.5,
+            "colorShift": 0.6
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-47-a",
+              "type": "glitch",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-47-b",
+          "name": "Reacción-Difusión",
+          "generator": "reaction",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-47-b",
+              "type": "bloom",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-48",
+      "name": "48 · Bloques / Retícula 3D LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "radialWipe",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-48-a",
+          "name": "Bloques / Retícula 3D",
+          "generator": "bricks3d",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.45,
+            "density": 1.1,
+            "intensity": 1.19,
+            "distortion": 0.65,
+            "colorShift": 0.7
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-48-a",
+              "type": "hueShift",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-48-b",
+          "name": "Partículas Bokeh",
+          "generator": "bokeh",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-49",
+      "name": "49 · Haces Radiales Difusos LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "crossfade",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0.15,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-49-a",
+          "name": "Haces Radiales Difusos",
+          "generator": "radialBeams",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 1.29,
+            "scale": 0.85,
+            "density": 1.25,
+            "intensity": 0.95,
+            "distortion": 0.2,
+            "colorShift": 0.8
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-49-a",
+              "type": "pixelate",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-49-b",
+          "name": "Color / Gradient Background",
+          "generator": "background",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-49-b",
+              "type": "twist",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-50",
+      "name": "50 · Sacred Polygon LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "fadeBlack",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-50-a",
+          "name": "Sacred Polygon",
+          "generator": "polygon",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.05,
+            "density": 1.4,
+            "intensity": 1.07,
+            "distortion": 0.35,
+            "colorShift": 0.9
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-50-a",
+              "type": "mirror",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-50-b",
+          "name": "Bloques / Retícula 3D",
+          "generator": "bricks3d",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-51",
+      "name": "51 · Animated Glow Grid LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1.8,
+      "transitionType": "cut",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-51-a",
+          "name": "Animated Glow Grid",
+          "generator": "glowGrid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.25,
+            "density": 0.8,
+            "intensity": 1.19,
+            "distortion": 0.5,
+            "colorShift": 0
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-51-a",
+              "type": "vignetteGlow",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-51-b",
+          "name": "Lissajous Ribbon",
+          "generator": "lissajous",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-51-b",
+              "type": "shapeMask",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-52",
+      "name": "52 · Laser Synth Grid LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "wipeLeft",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-52-a",
+          "name": "Laser Synth Grid",
+          "generator": "laserGrid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 0.93,
+            "scale": 1.45,
+            "density": 0.95,
+            "intensity": 0.95,
+            "distortion": 0.65,
+            "colorShift": 0.1
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-52-a",
+              "type": "flagWave",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-52-b",
+          "name": "Neon Flow Snake",
+          "generator": "neonSnake",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-53",
+      "name": "53 · Pulse Sonar Rings LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "wipeRight",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-53-a",
+          "name": "Pulse Sonar Rings",
+          "generator": "cyberRings",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 1.11,
+            "scale": 0.85,
+            "density": 1.1,
+            "intensity": 1.07,
+            "distortion": 0.2,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-53-a",
+              "type": "trails",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-53-b",
+          "name": "Ferrofluido Magnético",
+          "generator": "ferrofluid",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-53-b",
+              "type": "vignetteGlow",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-54",
+      "name": "54 · Sacred Mandala LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "wipeUp",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-54-a",
+          "name": "Sacred Mandala",
+          "generator": "mandala",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.05,
+            "density": 1.25,
+            "intensity": 1.19,
+            "distortion": 0.35,
+            "colorShift": 0.3
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-54-a",
+              "type": "filmLook",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-54-b",
+          "name": "Cáusticas de Agua",
+          "generator": "caustics",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-55",
+      "name": "55 · Lissajous Ribbon LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "zoom",
+      "background": {
+        "mode": "radial",
+        "color1": "#070b18",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0.15,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-55-a",
+          "name": "Lissajous Ribbon",
+          "generator": "lissajous",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "add",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.25,
+            "density": 1.4,
+            "intensity": 0.95,
+            "distortion": 0.5,
+            "colorShift": 0.4
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bae6fd",
+            "#ddd6fe",
+            "#fbcfe8",
+            "#fef08a"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-55-a",
+              "type": "bloom",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-55-b",
+          "name": "Terreno Topográfico 3D",
+          "generator": "terrain",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-55-b",
+              "type": "radialBlur",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-56",
+      "name": "56 · Fractal Geométrico KIFS LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 12,
+      "transitionSec": 1.4,
+      "transitionType": "iris",
+      "background": {
+        "mode": "linear",
+        "color1": "#0d041d",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0.12
+      },
+      "layers": [
+        {
+          "id": "demo2-l-56-a",
+          "name": "Fractal Geométrico KIFS",
+          "generator": "fractalKifs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.75,
+            "scale": 1.45,
+            "density": 0.8,
+            "intensity": 1.07,
+            "distortion": 0.65,
+            "colorShift": 0.5
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#ffffff",
+            "#cbd5e1",
+            "#64748b",
+            "#0f172a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-56-a",
+              "type": "colorGrade",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-56-b",
+          "name": "Mosaico Bauhaus",
+          "generator": "bauhausArcs",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-57",
+      "name": "57 · Fractal Julia Orgánico LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "glitch",
+      "background": {
+        "mode": "solid",
+        "color1": "#041214",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-57-a",
+          "name": "Fractal Julia Orgánico",
+          "generator": "fractalJulia",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "overlay",
+          "params": {
+            "speed": 0.93,
+            "scale": 0.85,
+            "density": 0.95,
+            "intensity": 1.19,
+            "distortion": 0.2,
+            "colorShift": 0.6
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 0.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#00f5ff",
+            "#7c3aed",
+            "#ff0080",
+            "#06b6d4"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-57-a",
+              "type": "radialBlur",
+              "enabled": true,
+              "amount": 0.45,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-57-b",
+          "name": "Sacred Mandala",
+          "generator": "mandala",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-57-b",
+              "type": "sobelGlow",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-58",
+      "name": "58 · Audio Spectrum LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1,
+      "transitionType": "pixelDissolve",
+      "background": {
+        "mode": "radial",
+        "color1": "#16070c",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.1,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-58-a",
+          "name": "Audio Spectrum",
+          "generator": "spectrum",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "lighten",
+          "params": {
+            "speed": 1.11,
+            "scale": 1.05,
+            "density": 1.1,
+            "intensity": 0.95,
+            "distortion": 0.35,
+            "colorShift": 0.7
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSine",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#fde047",
+            "#f97316",
+            "#dc2626",
+            "#450a0a"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-58-a",
+              "type": "chromaKey",
+              "enabled": true,
+              "amount": 0.55,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-58-b",
+          "name": "Electric Arcs",
+          "generator": "lightning",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-59",
+      "name": "59 · Waveform Scope LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.4,
+      "transitionType": "lumaWipe",
+      "background": {
+        "mode": "linear",
+        "color1": "#050811",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.2,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-59-a",
+          "name": "Waveform Scope",
+          "generator": "waveform",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "difference",
+          "params": {
+            "speed": 1.29,
+            "scale": 1.25,
+            "density": 1.25,
+            "intensity": 1.07,
+            "distortion": 0.5,
+            "colorShift": 0.8
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoSaw",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 1.5
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#67e8f9",
+            "#0284c7",
+            "#1d4ed8",
+            "#082f49"
+          ],
+          "dynamicColor": true,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-59-a",
+              "type": "strobe",
+              "enabled": true,
+              "amount": 0.65,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-59-b",
+          "name": "Enredadera Botánica",
+          "generator": "botanicalVine",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#fde68a",
+            "#fb7185",
+            "#c026d3",
+            "#3b0764"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-59-b",
+              "type": "glitch",
+              "enabled": true,
+              "amount": 0.35,
+              "paramA": 0.5,
+              "paramB": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo2-scene-60",
+      "name": "60 · Ondas de Impacto LFO",
+      "audioEnabled": true,
+      "autoAdvanceSec": 0,
+      "transitionSec": 1.8,
+      "transitionType": "radialWipe",
+      "background": {
+        "mode": "solid",
+        "color1": "#0e0a1a",
+        "color2": "#000000"
+      },
+      "impact": {
+        "bloom": 0.3,
+        "flash": 0,
+        "punch": 0
+      },
+      "layers": [
+        {
+          "id": "demo2-l-60-a",
+          "name": "Ondas de Impacto",
+          "generator": "ripples",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "normal",
+          "params": {
+            "speed": 1.47,
+            "scale": 1.45,
+            "density": 1.4,
+            "intensity": 1.19,
+            "distortion": 0.65,
+            "colorShift": 0.9
+          },
+          "modulations": {
+            "scale": {
+              "source": "lfoPulse",
+              "depth": 0.45,
+              "smooth": 0.6,
+              "lfoSpeed": 2
+            },
+            "intensity": {
+              "source": "bass",
+              "depth": 0.5,
+              "smooth": 0.65,
+              "lfoSpeed": 1
+            }
+          },
+          "palette": [
+            "#bef264",
+            "#22c55e",
+            "#10b981",
+            "#0f766e"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 1
+          },
+          "fx": [
+            {
+              "id": "demo2-fx-60-a",
+              "type": "fisheye",
+              "enabled": true,
+              "amount": 0.75,
+              "paramA": 0.45,
+              "paramB": 0.55
+            }
+          ]
+        },
+        {
+          "id": "demo2-l-60-b",
+          "name": "Niebla Volumétrica",
+          "generator": "fog",
+          "visible": true,
+          "audioEnabled": true,
+          "blendMode": "screen",
+          "params": {
+            "speed": 0.85,
+            "scale": 1.1,
+            "density": 1,
+            "intensity": 0.85,
+            "distortion": 0.35,
+            "colorShift": 0.2
+          },
+          "modulations": {
+            "distortion": {
+              "source": "lfoSine",
+              "depth": 0.35,
+              "smooth": 0.7,
+              "lfoSpeed": 0.75
+            }
+          },
+          "palette": [
+            "#22d3ee",
+            "#e879f9",
+            "#f43f5e",
+            "#facc15"
+          ],
+          "dynamicColor": false,
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "layerScale": 1,
+            "contentScale": 1,
+            "rotation": 0
+          },
+          "perspective": {
+            "tiltX": 0,
+            "tiltY": 0,
+            "depth": 0,
+            "opacity": 0.58
+          },
+          "fx": []
+        }
+      ]
+    }
+  ]
+}

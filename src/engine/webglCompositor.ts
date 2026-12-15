@@ -1,0 +1,619 @@
+import type {
+  AudioMetrics,
+  HandMetrics,
+  Layer,
+  Scene,
+  TransitionType,
+} from '../types/visuals';
+import { BLEND_MODES } from '../data/catalogs';
+import { evaluateModulation, hexToRgbNorm } from '../utils/formatters';
+import {
+  BACKGROUND_FRAGMENT_SHADER,
+  BLEND_FRAGMENT_SHADER,
+  buildCustomGlslFragmentShader,
+  FULLSCREEN_VERTEX_SHADER,
+  GENERATOR_FRAGMENT_SHADER,
+  GENERATOR_INDEX,
+  POST_FX_FRAGMENT_SHADER,
+  POST_FX_INDEX,
+  TRANSITION_FRAGMENT_SHADER,
+  TRANSITION_INDEX,
+} from './shaders';
+
+interface FboTarget {
+  fbo: WebGLFramebuffer;
+  tex: WebGLTexture;
+  width: number;
+  height: number;
+}
+
+export interface CompositorRenderOptions {
+  timeSec: number;
+  bpm: number;
+  audio: AudioMetrics;
+  audioReactivity: number;
+  hand: HandMetrics;
+  midiCC: Record<number, number>;
+  masterOpacity: number;
+  blackout: boolean;
+  sceneA: Scene;
+  sceneB?: Scene | null;
+  transitionProgress?: number; // 1 = sceneA only, 0..1 = A -> B
+  transitionType?: TransitionType;
+  mediaResolver?: (layer: Layer) => TexImageSource | null;
+  onShaderError?: (layerId: string, error: string | null) => void;
+}
+
+const BLEND_INDEX: Record<string, number> = Object.fromEntries(
+  BLEND_MODES.map((m) => [m.id, m.index]),
+);
+
+export class WebGLCompositor {
+  private canvas: HTMLCanvasElement;
+  private gl: WebGLRenderingContext | WebGL2RenderingContext;
+  private quadBuffer: WebGLBuffer;
+  private bgProgram: WebGLProgram;
+  private genProgram: WebGLProgram;
+  private fxProgram: WebGLProgram;
+  private blendProgram: WebGLProgram;
+  private transitionProgram: WebGLProgram;
+
+  private fboLayer: FboTarget | null = null;
+  private fboFxPing: FboTarget | null = null;
+  private fboFxPong: FboTarget | null = null;
+  private fboSceneA: FboTarget | null = null;
+  private fboSceneB: FboTarget | null = null;
+  private fboTemp: FboTarget | null = null;
+  private feedbackFBOs = new Map<string, FboTarget>();
+
+  private audioTex: WebGLTexture;
+  private audioData = new Uint8Array(128 * 2);
+  private mediaTex: WebGLTexture;
+  private textCanvas: HTMLCanvasElement;
+  private textCtx: CanvasRenderingContext2D | null;
+  private customPrograms = new Map<string, { source: string; program: WebGLProgram | null; error: string | null }>();
+  private disposed = false;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const ctx =
+      canvas.getContext('webgl2', { preserveDrawingBuffer: true, alpha: false, antialias: false }) ??
+      canvas.getContext('webgl', { preserveDrawingBuffer: true, alpha: false, antialias: false });
+    if (!ctx) {
+      throw new Error('WebGL no disponible en este navegador.');
+    }
+    this.gl = ctx;
+
+    const buf = this.gl.createBuffer();
+    if (!buf) throw new Error('Error creando buffer WebGL.');
+    this.quadBuffer = buf;
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.quadBuffer);
+    this.gl.bufferData(
+      this.gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      this.gl.STATIC_DRAW,
+    );
+
+    this.bgProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, BACKGROUND_FRAGMENT_SHADER);
+    this.genProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, GENERATOR_FRAGMENT_SHADER);
+    this.fxProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, POST_FX_FRAGMENT_SHADER);
+    this.blendProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, BLEND_FRAGMENT_SHADER);
+    this.transitionProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, TRANSITION_FRAGMENT_SHADER);
+
+    this.audioTex = this.createLinearTexture();
+    this.mediaTex = this.createLinearTexture();
+
+    this.textCanvas = document.createElement('canvas');
+    this.textCanvas.width = 1024;
+    this.textCanvas.height = 576;
+    this.textCtx = this.textCanvas.getContext('2d');
+  }
+
+  private compileShader(type: number, source: string): WebGLShader {
+    const shader = this.gl.createShader(type);
+    if (!shader) throw new Error('No se pudo crear shader WebGL.');
+    this.gl.shaderSource(shader, source);
+    this.gl.compileShader(shader);
+    if (!this.gl.getShaderParameter(shader, this.gl.COMPILE_STATUS)) {
+      const log = this.gl.getShaderInfoLog(shader) || 'Error de compilación GLSL';
+      this.gl.deleteShader(shader);
+      throw new Error(`[WebGL Shader Error: ${log.trim()}]`);
+    }
+    return shader;
+  }
+
+  private compileProgram(vsSrc: string, fsSrc: string): WebGLProgram {
+    const vs = this.compileShader(this.gl.VERTEX_SHADER, vsSrc);
+    const fs = this.compileShader(this.gl.FRAGMENT_SHADER, fsSrc);
+    const prog = this.gl.createProgram();
+    if (!prog) throw new Error('No se pudo crear programa WebGL.');
+    this.gl.attachShader(prog, vs);
+    this.gl.attachShader(prog, fs);
+    this.gl.linkProgram(prog);
+    this.gl.deleteShader(vs);
+    this.gl.deleteShader(fs);
+    if (!this.gl.getProgramParameter(prog, this.gl.LINK_STATUS)) {
+      const log = this.gl.getProgramInfoLog(prog) || 'Error enlazando shader';
+      this.gl.deleteProgram(prog);
+      throw new Error(`[WebGL Shader Error: ${log.trim()}]`);
+    }
+    return prog;
+  }
+
+  private createLinearTexture(): WebGLTexture {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    if (!tex) throw new Error('No se pudo crear textura WebGL.');
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  private createFbo(width: number, height: number): FboTarget {
+    const gl = this.gl;
+    const tex = this.createLinearTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+    const fbo = gl.createFramebuffer();
+    if (!fbo) throw new Error('No se pudo crear framebuffer.');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fbo, tex, width, height };
+  }
+
+  private deleteFbo(target: FboTarget | null): void {
+    if (!target) return;
+    this.gl.deleteFramebuffer(target.fbo);
+    this.gl.deleteTexture(target.tex);
+  }
+
+  private ensureFbos(width: number, height: number): void {
+    if (this.fboSceneA && this.fboSceneA.width === width && this.fboSceneA.height === height) {
+      return;
+    }
+    this.deleteFbo(this.fboLayer);
+    this.deleteFbo(this.fboFxPing);
+    this.deleteFbo(this.fboFxPong);
+    this.deleteFbo(this.fboSceneA);
+    this.deleteFbo(this.fboSceneB);
+    this.deleteFbo(this.fboTemp);
+    for (const fb of this.feedbackFBOs.values()) {
+      this.deleteFbo(fb);
+    }
+    this.feedbackFBOs.clear();
+
+    this.fboLayer = this.createFbo(width, height);
+    this.fboFxPing = this.createFbo(width, height);
+    this.fboFxPong = this.createFbo(width, height);
+    this.fboSceneA = this.createFbo(width, height);
+    this.fboSceneB = this.createFbo(width, height);
+    this.fboTemp = this.createFbo(width, height);
+  }
+
+  private bindQuad(program: WebGLProgram): void {
+    const gl = this.gl;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+    const loc = gl.getAttribLocation(program, 'a_pos');
+    if (loc >= 0) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    }
+  }
+
+  private uploadAudioTexture(audio: AudioMetrics): void {
+    const gl = this.gl;
+    for (let i = 0; i < 128; i++) {
+      this.audioData[i] = audio.bins[i] ?? 0;
+      this.audioData[128 + i] = audio.waveform[i] ?? 128;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.audioTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 128, 2, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, this.audioData);
+  }
+
+  private renderTextToCanvas(layer: Layer, width: number, height: number): HTMLCanvasElement {
+    if (this.textCanvas.width !== width || this.textCanvas.height !== height) {
+      this.textCanvas.width = Math.max(256, width);
+      this.textCanvas.height = Math.max(256, height);
+    }
+    const ctx = this.textCtx;
+    if (!ctx) return this.textCanvas;
+    ctx.clearRect(0, 0, this.textCanvas.width, this.textCanvas.height);
+
+    const cfg = layer.textConfig;
+    if (!cfg || !cfg.content.trim()) return this.textCanvas;
+
+    const scaledSize = Math.round((cfg.fontSize / 1080) * this.textCanvas.height);
+    const weight = cfg.bold ? '900' : '400';
+    const style = cfg.italic ? 'italic' : 'normal';
+    ctx.font = `${style} ${weight} ${Math.max(14, scaledSize)}px ${cfg.fontFamily}`;
+    ctx.textAlign = cfg.align;
+    ctx.textBaseline = 'middle';
+
+    const lines = cfg.content.split('\n');
+    const lineHeight = Math.max(18, scaledSize * 1.15);
+    const totalH = lines.length * lineHeight;
+    const x =
+      cfg.align === 'left'
+        ? this.textCanvas.width * 0.08
+        : cfg.align === 'right'
+          ? this.textCanvas.width * 0.92
+          : this.textCanvas.width * 0.5;
+    const startY = this.textCanvas.height * 0.5 - totalH * 0.5 + lineHeight * 0.5;
+
+    lines.forEach((line, idx) => {
+      const y = startY + idx * lineHeight;
+      if (cfg.strokeWidth > 0) {
+        ctx.strokeStyle = cfg.strokeColor;
+        ctx.lineWidth = cfg.strokeWidth;
+        ctx.strokeText(line, x, y);
+      }
+      ctx.fillStyle = cfg.color;
+      ctx.fillText(line, x, y);
+    });
+    return this.textCanvas;
+  }
+
+  private getOrCompileCustomProgram(layer: Layer, onShaderError?: (layerId: string, error: string | null) => void): WebGLProgram | null {
+    const src = layer.customGlsl ?? '';
+    const cached = this.customPrograms.get(layer.id);
+    if (cached && cached.source === src) {
+      return cached.program;
+    }
+    if (cached?.program) {
+      this.gl.deleteProgram(cached.program);
+    }
+    try {
+      const prog = this.compileProgram(FULLSCREEN_VERTEX_SHADER, buildCustomGlslFragmentShader(src));
+      this.customPrograms.set(layer.id, { source: src, program: prog, error: null });
+      onShaderError?.(layer.id, null);
+      return prog;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '[WebGL Shader Error: Error compilando GLSL]';
+      this.customPrograms.set(layer.id, { source: src, program: null, error: msg });
+      onShaderError?.(layer.id, msg);
+      return null;
+    }
+  }
+
+  private renderSceneToFbo(
+    scene: Scene,
+    target: FboTarget,
+    opts: CompositorRenderOptions,
+    width: number,
+    height: number,
+  ): void {
+    const gl = this.gl;
+    if (!this.fboLayer || !this.fboFxPing || !this.fboFxPong || !this.fboTemp) return;
+
+    // 1. Background pass into target
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    gl.viewport(0, 0, width, height);
+    this.bindQuad(this.bgProgram);
+    const bgMode = scene.background.mode === 'linear' ? 1 : scene.background.mode === 'radial' ? 2 : 0;
+    gl.uniform1i(gl.getUniformLocation(this.bgProgram, 'u_mode'), bgMode);
+    gl.uniform3fv(gl.getUniformLocation(this.bgProgram, 'u_color1'), hexToRgbNorm(scene.background.color1));
+    gl.uniform3fv(gl.getUniformLocation(this.bgProgram, 'u_color2'), hexToRgbNorm(scene.background.color2));
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // 2. Render layers bottom-to-top (layers[0] is foreground top, matching "arriba = primer plano")
+    const visibleLayers = [...scene.layers].reverse().filter((l) => l.visible);
+
+    for (const layer of visibleLayers) {
+      const audioOn = scene.audioEnabled && layer.audioEnabled;
+      const evalP = (key: keyof Layer['params'], min: number, max: number) =>
+        evaluateModulation(
+          layer.params[key],
+          min,
+          max,
+          layer.modulations[key],
+          opts.timeSec,
+          opts.bpm,
+          opts.audio,
+          audioOn,
+          opts.audioReactivity,
+          opts.hand,
+          opts.midiCC,
+        );
+
+      const speed = evalP('speed', 0, 3);
+      const scale = evalP('scale', 0.2, 4);
+      const density = evalP('density', 0.1, 2);
+      const intensity = evalP('intensity', 0, 2);
+      const distortion = evalP('distortion', 0, 2);
+      const colorShift = evalP('colorShift', 0, 1);
+
+      const cA = hexToRgbNorm(layer.palette[0] ?? '#00f5ff');
+      const cB = hexToRgbNorm(layer.palette[1] ?? '#7c3aed');
+      const cC = hexToRgbNorm(layer.palette[2] ?? '#ff0080');
+      const cD = hexToRgbNorm(layer.palette[3] ?? '#06b6d4');
+
+      // Adjustment layer applies its FX directly to the accumulated scene target
+      if (layer.generator === 'adjustment') {
+        let srcFbo = target;
+        let dstFbo = this.fboFxPing;
+        for (const fx of layer.fx.filter((f) => f.enabled)) {
+          this.applyPostFx(srcFbo, dstFbo, layer.id, fx, opts.timeSec, width, height);
+          const swap = srcFbo === target ? this.fboFxPong : srcFbo;
+          srcFbo = dstFbo;
+          dstFbo = swap;
+        }
+        if (srcFbo !== target) {
+          this.blendTargets(target, srcFbo, this.fboTemp, 0, layer.perspective.opacity, width, height);
+          this.copyTarget(this.fboTemp, target, width, height);
+        }
+        continue;
+      }
+
+      // Render layer generator into fboLayer
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboLayer.fbo);
+      gl.viewport(0, 0, width, height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      if (layer.generator === 'custom') {
+        const customProg = this.getOrCompileCustomProgram(layer, opts.onShaderError);
+        if (customProg) {
+          this.bindQuad(customProg);
+          gl.uniform1f(gl.getUniformLocation(customProg, 'u_time'), opts.timeSec);
+          gl.uniform2f(gl.getUniformLocation(customProg, 'u_resolution'), width, height);
+          gl.uniform4f(
+            gl.getUniformLocation(customProg, 'u_audio'),
+            audioOn ? opts.audio.volume * opts.audioReactivity : 0,
+            audioOn ? opts.audio.bass * opts.audioReactivity : 0,
+            audioOn ? opts.audio.mid * opts.audioReactivity : 0,
+            audioOn ? opts.audio.treble * opts.audioReactivity : 0,
+          );
+          gl.uniform1f(gl.getUniformLocation(customProg, 'u_beat'), audioOn ? opts.audio.beat * opts.audioReactivity : 0);
+          gl.uniform1f(gl.getUniformLocation(customProg, 'u_speed'), speed);
+          gl.uniform1f(gl.getUniformLocation(customProg, 'u_scale'), scale);
+          gl.uniform1f(gl.getUniformLocation(customProg, 'u_density'), density);
+          gl.uniform1f(gl.getUniformLocation(customProg, 'u_intensity'), intensity);
+          gl.uniform1f(gl.getUniformLocation(customProg, 'u_distortion'), distortion);
+          gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorA'), cA);
+          gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorB'), cB);
+          gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorC'), cC);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+      } else {
+        this.bindQuad(this.genProgram);
+        gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_genId'), GENERATOR_INDEX[layer.generator] ?? 0);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_time'), opts.timeSec);
+        gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_resolution'), width, height);
+        gl.uniform4f(
+          gl.getUniformLocation(this.genProgram, 'u_audio'),
+          audioOn ? opts.audio.volume * opts.audioReactivity : 0,
+          audioOn ? opts.audio.bass * opts.audioReactivity : 0,
+          audioOn ? opts.audio.mid * opts.audioReactivity : 0,
+          audioOn ? opts.audio.treble * opts.audioReactivity : 0,
+        );
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_beat'), audioOn ? opts.audio.beat * opts.audioReactivity : 0);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_speed'), speed);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_scale'), scale);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_density'), density);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_intensity'), intensity);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_distortion'), distortion);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_colorShift'), colorShift);
+        gl.uniform3fv(gl.getUniformLocation(this.genProgram, 'u_colorA'), cA);
+        gl.uniform3fv(gl.getUniformLocation(this.genProgram, 'u_colorB'), cB);
+        gl.uniform3fv(gl.getUniformLocation(this.genProgram, 'u_colorC'), cC);
+        gl.uniform3fv(gl.getUniformLocation(this.genProgram, 'u_colorD'), cD);
+        gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_dynamicColor'), layer.dynamicColor ? 1 : 0);
+        gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_offset'), layer.transform.x, layer.transform.y);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_layerScale'), layer.transform.layerScale);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_contentScale'), layer.transform.contentScale);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_rotation'), (layer.transform.rotation * Math.PI) / 180);
+        gl.uniform3f(
+          gl.getUniformLocation(this.genProgram, 'u_perspective'),
+          layer.perspective.tiltX,
+          layer.perspective.tiltY,
+          layer.perspective.depth,
+        );
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.audioTex);
+        gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_audioTex'), 0);
+
+        let hasMedia = 0;
+        if (layer.generator === 'text') {
+          const textSource = this.renderTextToCanvas(layer, width, height);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, this.mediaTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textSource);
+          hasMedia = 1;
+        } else if (
+          layer.generator === 'image' ||
+          layer.generator === 'video' ||
+          layer.generator === 'webcam' ||
+          layer.generator === 'screenCapture' ||
+          layer.generator === 'audienceCam'
+        ) {
+          const source = opts.mediaResolver?.(layer) ?? null;
+          if (source) {
+            try {
+              gl.activeTexture(gl.TEXTURE1);
+              gl.bindTexture(gl.TEXTURE_2D, this.mediaTex);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+              hasMedia = 1;
+            } catch {
+              hasMedia = 0;
+            }
+          }
+        }
+        gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_mediaTex'), 1);
+        gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_hasMedia'), hasMedia);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+
+      // Post-FX ping-pong chain for layer
+      let layerOutput = this.fboLayer;
+      let ping = this.fboFxPing;
+      let pong = this.fboFxPong;
+      for (const fx of layer.fx.filter((f) => f.enabled)) {
+        this.applyPostFx(layerOutput, ping, layer.id, fx, opts.timeSec, width, height);
+        layerOutput = ping;
+        const nextPing = pong;
+        pong = ping;
+        ping = nextPing;
+      }
+
+      // Blend layerOutput onto scene target via fboTemp
+      const blendIdx = BLEND_INDEX[layer.blendMode] ?? 0;
+      this.blendTargets(target, layerOutput, this.fboTemp, blendIdx, layer.perspective.opacity, width, height);
+      this.copyTarget(this.fboTemp, target, width, height);
+    }
+  }
+
+  private applyPostFx(
+    src: FboTarget,
+    dst: FboTarget,
+    layerId: string,
+    fx: Layer['fx'][number],
+    timeSec: number,
+    width: number,
+    height: number,
+  ): void {
+    const gl = this.gl;
+    let feedbackTarget = this.feedbackFBOs.get(layerId);
+    if (fx.type === 'trails' && !feedbackTarget) {
+      feedbackTarget = this.createFbo(width, height);
+      this.feedbackFBOs.set(layerId, feedbackTarget);
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+    gl.viewport(0, 0, width, height);
+    this.bindQuad(this.fxProgram);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, src.tex);
+    gl.uniform1i(gl.getUniformLocation(this.fxProgram, 'u_tex'), 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, feedbackTarget ? feedbackTarget.tex : src.tex);
+    gl.uniform1i(gl.getUniformLocation(this.fxProgram, 'u_feedbackTex'), 1);
+
+    gl.uniform1i(gl.getUniformLocation(this.fxProgram, 'u_fxId'), POST_FX_INDEX[fx.type] ?? 0);
+    gl.uniform1f(gl.getUniformLocation(this.fxProgram, 'u_amount'), fx.amount);
+    gl.uniform1f(gl.getUniformLocation(this.fxProgram, 'u_paramA'), fx.paramA);
+    gl.uniform1f(gl.getUniformLocation(this.fxProgram, 'u_paramB'), fx.paramB);
+    gl.uniform1f(gl.getUniformLocation(this.fxProgram, 'u_time'), timeSec);
+    gl.uniform2f(gl.getUniformLocation(this.fxProgram, 'u_resolution'), width, height);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    if (fx.type === 'trails' && feedbackTarget) {
+      this.copyTarget(dst, feedbackTarget, width, height);
+    }
+  }
+
+  private blendTargets(
+    base: FboTarget,
+    top: FboTarget,
+    dst: FboTarget,
+    blendModeIdx: number,
+    opacity: number,
+    width: number,
+    height: number,
+  ): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+    gl.viewport(0, 0, width, height);
+    this.bindQuad(this.blendProgram);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, base.tex);
+    gl.uniform1i(gl.getUniformLocation(this.blendProgram, 'u_base'), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, top.tex);
+    gl.uniform1i(gl.getUniformLocation(this.blendProgram, 'u_top'), 1);
+    gl.uniform1i(gl.getUniformLocation(this.blendProgram, 'u_blendMode'), blendModeIdx);
+    gl.uniform1f(gl.getUniformLocation(this.blendProgram, 'u_opacity'), opacity);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+
+  private copyTarget(src: FboTarget, dst: FboTarget, width: number, height: number): void {
+    this.blendTargets(src, src, dst, 0, 1, width, height);
+  }
+
+  public render(opts: CompositorRenderOptions): void {
+    if (this.disposed) return;
+    const width = Math.max(64, this.canvas.width);
+    const height = Math.max(64, this.canvas.height);
+    this.ensureFbos(width, height);
+    this.uploadAudioTexture(opts.audio);
+
+    if (!this.fboSceneA || !this.fboSceneB) return;
+
+    const inTransition =
+      opts.sceneB !== null &&
+      opts.sceneB !== undefined &&
+      opts.transitionProgress !== undefined &&
+      opts.transitionProgress < 0.999;
+
+    if (inTransition && opts.sceneB) {
+      this.renderSceneToFbo(opts.sceneA, this.fboSceneA, opts, width, height);
+      this.renderSceneToFbo(opts.sceneB, this.fboSceneB, opts, width, height);
+    } else {
+      this.renderSceneToFbo(opts.sceneA, this.fboSceneB, opts, width, height);
+    }
+
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    this.bindQuad(this.transitionProgram);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, inTransition ? this.fboSceneA.tex : this.fboSceneB.tex);
+    gl.uniform1i(gl.getUniformLocation(this.transitionProgram, 'u_sceneA'), 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.fboSceneB.tex);
+    gl.uniform1i(gl.getUniformLocation(this.transitionProgram, 'u_sceneB'), 1);
+
+    const activeImpactScene = inTransition && opts.sceneB ? opts.sceneB : opts.sceneA;
+    gl.uniform1i(
+      gl.getUniformLocation(this.transitionProgram, 'u_transitionType'),
+      TRANSITION_INDEX[opts.transitionType ?? 'crossfade'] ?? 0,
+    );
+    gl.uniform1f(gl.getUniformLocation(this.transitionProgram, 'u_progress'), inTransition ? (opts.transitionProgress ?? 1) : 1);
+    gl.uniform1f(gl.getUniformLocation(this.transitionProgram, 'u_masterOpacity'), opts.masterOpacity);
+    gl.uniform1i(gl.getUniformLocation(this.transitionProgram, 'u_blackout'), opts.blackout ? 1 : 0);
+    gl.uniform3f(
+      gl.getUniformLocation(this.transitionProgram, 'u_impact'),
+      activeImpactScene.impact.bloom,
+      activeImpactScene.impact.flash,
+      activeImpactScene.impact.punch,
+    );
+    gl.uniform1f(gl.getUniformLocation(this.transitionProgram, 'u_beat'), opts.audio.beat * opts.audioReactivity);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    const gl = this.gl;
+    this.deleteFbo(this.fboLayer);
+    this.deleteFbo(this.fboFxPing);
+    this.deleteFbo(this.fboFxPong);
+    this.deleteFbo(this.fboSceneA);
+    this.deleteFbo(this.fboSceneB);
+    this.deleteFbo(this.fboTemp);
+    for (const fb of this.feedbackFBOs.values()) this.deleteFbo(fb);
+    this.feedbackFBOs.clear();
+    for (const entry of this.customPrograms.values()) {
+      if (entry.program) gl.deleteProgram(entry.program);
+    }
+    this.customPrograms.clear();
+    gl.deleteTexture(this.audioTex);
+    gl.deleteTexture(this.mediaTex);
+    gl.deleteBuffer(this.quadBuffer);
+    gl.deleteProgram(this.bgProgram);
+    gl.deleteProgram(this.genProgram);
+    gl.deleteProgram(this.fxProgram);
+    gl.deleteProgram(this.blendProgram);
+    gl.deleteProgram(this.transitionProgram);
+  }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  
+  <g>
+    <polygon points="256,72 415,164 415,348 256,440 97,348 97,164" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linejoin="miter"/>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M194 164 H271 C307 164 326 184 326 220 C326 247 314 265 292 272 L331 350 H288 L254 278 H234 V350 H194 Z M234 196 V246 H267 C280 246 286 238 286 221 C286 204 280 196 267 196 Z" fill="#FFFFFF"/>
+  </g>
+</svg>
