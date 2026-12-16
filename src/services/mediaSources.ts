@@ -24,6 +24,7 @@ export class MediaSourceManager {
 
   private audienceVideo: HTMLVideoElement | null = null;
   private audienceStream: MediaStream | null = null;
+  private audiencePeerVideos = new Map<string, { stream: MediaStream; video: HTMLVideoElement }>();
 
   private externalCameras = new Map<string, ExternalCameraRuntime>();
   private remoteFrames = new Map<string, ImageBitmap | HTMLImageElement>();
@@ -259,7 +260,42 @@ export class MediaSourceManager {
   }
 
   public hasAudienceStream(): boolean {
-    return this.audienceStream !== null;
+    return this.audienceStream !== null || this.audiencePeerVideos.size > 0;
+  }
+
+  public syncAudiencePeerStreams(peers: { peerId: string; stream?: MediaStream }[]): void {
+    const activeIds = new Set<string>();
+    for (const p of peers) {
+      if (!p.stream) continue;
+      activeIds.add(p.peerId);
+      const existing = this.audiencePeerVideos.get(p.peerId);
+      if (existing && existing.stream === p.stream) continue;
+      if (existing) {
+        existing.video.pause();
+        existing.video.srcObject = null;
+      }
+      const vid = document.createElement('video');
+      vid.srcObject = p.stream;
+      vid.muted = true;
+      vid.playsInline = true;
+      void vid.play().catch(() => {});
+      this.audiencePeerVideos.set(p.peerId, { stream: p.stream, video: vid });
+    }
+    for (const [id, rec] of Array.from(this.audiencePeerVideos.entries())) {
+      if (!activeIds.has(id)) {
+        rec.video.pause();
+        rec.video.srcObject = null;
+        this.audiencePeerVideos.delete(id);
+      }
+    }
+  }
+
+  public clearAudiencePeerStreams(): void {
+    for (const rec of this.audiencePeerVideos.values()) {
+      rec.video.pause();
+      rec.video.srcObject = null;
+    }
+    this.audiencePeerVideos.clear();
   }
 
   /**
@@ -291,6 +327,7 @@ export class MediaSourceManager {
       this.webcamVideo,
       this.screenVideo,
       this.audienceVideo,
+      ...Array.from(this.audiencePeerVideos.values()).map((p) => p.video),
       ...Array.from(this.externalCameras.values())
         .filter((c) => !c.paused)
         .map((c) => c.video),
@@ -333,12 +370,17 @@ export class MediaSourceManager {
     }
     if (layer.generator === 'audienceCam') {
       if (layer.cameraId) {
+        const mobilePeer = this.audiencePeerVideos.get(layer.cameraId);
+        if (mobilePeer && mobilePeer.video.readyState >= 2) return mobilePeer.video;
         const ext = this.externalCameras.get(layer.cameraId);
         if (ext && !ext.paused && ext.video.readyState >= 2) return ext.video;
         const remote = this.remoteFrames.get(`camera:${layer.cameraId}`);
         if (remote) return remote;
       }
       if (this.audienceVideo && this.audienceVideo.readyState >= 2) return this.audienceVideo;
+      for (const peer of this.audiencePeerVideos.values()) {
+        if (peer.video.readyState >= 2) return peer.video;
+      }
       return this.remoteFrames.get('audienceCam') ?? null;
     }
     if (layer.generator === 'image' && layer.mediaUrl) {
@@ -376,6 +418,7 @@ export class MediaSourceManager {
     this.stopWebcam();
     this.stopScreenCapture();
     this.setAudienceStream(null);
+    this.clearAudiencePeerStreams();
     for (const id of Array.from(this.externalCameras.keys())) {
       this.stopExternalCamera(id);
     }

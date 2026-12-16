@@ -241,6 +241,11 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
           <Camera className="h-4 w-4 text-[#FF2A1A]" aria-hidden="true" />
           <span>{facingMode === 'environment' ? 'Cámara Trasera (Cambiar)' : 'Cámara Frontal (Cambiar)'}</span>
         </button>
+
+        <footer className="pt-2 text-center text-[10px] text-[#A9A5A0]">
+          App creada por <strong className="text-[#F4F1EC]">Josi Ayensa</strong> · Modificada y editada por{' '}
+          <strong className="text-[#F4F1EC]">Rubén Araico</strong>
+        </footer>
       </div>
     </main>
   );

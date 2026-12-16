@@ -1,7 +1,7 @@
 {
   "name": "Wow! Studio",
   "short_name": "Wow! Studio",
-  "description": "Consola de visuales en tiempo real WebGL, línea de tiempo multipista y salida a escenario.",
+  "description": "Consola de visuales en tiempo real WebGL, línea de tiempo multipista y salida a escenario. App creada por Josi Ayensa · Modificada y editada por Rubén Araico.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -2,8 +2,14 @@
   "name": "camavisual-studio",
   "private": true,
   "version": "1.0.0",
-  "description": "Wow! Studio — Consola de visuales en tiempo real WebGL, línea de tiempo multipista y salida a escenario.",
-  "author": "Wow! Studio",
+  "description": "Wow! Studio — Consola de visuales en tiempo real WebGL, línea de tiempo multipista y salida a escenario. App creada por Josi Ayensa · Modificada y editada por Rubén Araico.",
+  "author": "Josi Ayensa",
+  "contributors": [
+    {
+      "name": "Rubén Araico",
+      "role": "Modificada y editada por"
+    }
+  ],
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Camera,
   Check,
+  Copy,
   Plus,
   Radio,
   RefreshCw,
@@ -14,22 +15,30 @@ import {
 } from 'lucide-react';
 import type { AudiencePeer, ExternalCameraConfig } from '../../types/visuals';
 import type { VideoInputDeviceInfo } from '../../services/mediaSources';
+import { MAX_AUDIENCE_CAMERAS, type SignalingStatus } from '../../services/audienceRtc';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { assetUrl } from '../../utils/assetUrl';
+
+const MAX_CAMERAS = MAX_AUDIENCE_CAMERAS; // 4 cámaras simultáneas
 
 interface AudienceCamModalProps {
   isOpen: boolean;
   sessionCode: string;
+  signalingStatus: SignalingStatus;
+  signalingMessage: string | null;
   manualAdmission: boolean;
   onManualAdmissionChange: (manual: boolean) => void;
   peers: AudiencePeer[];
-  onStartSession: () => Promise<void>;
+  onStartSession: () => void;
+  onRegenerateSession: () => void;
+  onReconnectSignaling: () => void;
   onStopSession: () => void;
   onAdmitPeer: (peerId: string) => void;
   onSetLivePeer: (peerId: string | null) => void;
   onRejectPeer: (peerId: string) => void;
   onAddAudienceLayer: () => void;
-  // Block 2: Multi-camera exterior manager
+  onInsertPeerToStage: (peerId: string, label: string) => void;
+  // Multi-camera exterior manager (up to 4 cameras)
   externalCameras: ExternalCameraConfig[];
   availableDevices: VideoInputDeviceInfo[];
   getCameraStream: (cameraId: string) => MediaStream | null;
@@ -72,15 +81,20 @@ function CameraPreviewVideo({ stream }: { stream: MediaStream | null }) {
 export function AudienceCamModal({
   isOpen,
   sessionCode,
+  signalingStatus,
+  signalingMessage,
   manualAdmission,
   onManualAdmissionChange,
   peers,
   onStartSession,
+  onRegenerateSession,
+  onReconnectSignaling,
   onStopSession,
   onAdmitPeer,
   onSetLivePeer,
   onRejectPeer,
   onAddAudienceLayer,
+  onInsertPeerToStage,
   externalCameras,
   availableDevices,
   getCameraStream,
@@ -94,27 +108,38 @@ export function AudienceCamModal({
   onSetPublicActiveCamera,
   onClose,
 }: AudienceCamModalProps) {
-  const [activeTab, setActiveTab] = useState<'external' | 'mobile'>('external');
+  // Default to Móviles QR tab so clicking "Público" immediately shows the QR for external mobile cameras
+  const [activeTab, setActiveTab] = useState<'mobile' | 'external'>('mobile');
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [newCamName, setNewCamName] = useState('');
   const [addingCam, setAddingCam] = useState(false);
   const [camActionError, setCamActionError] = useState<string | null>(null);
 
-  const [baseUrl, setBaseUrl] = useState(
-    () => `${window.location.origin}${import.meta.env.BASE_URL || '/'}`,
-  );
+  const [baseUrl, setBaseUrl] = useState(() => {
+    const base = import.meta.env.BASE_URL || '/';
+    return `${window.location.origin}${base}`;
+  });
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [starting, setStarting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const autoStartedRef = useRef(false);
   const modalRef = useModalA11y(isOpen, onClose);
 
-  const shareUrl = sessionCode ? `${baseUrl.replace(/\/$/, '')}/?cam=${sessionCode}` : '';
+  const normalizedBase = baseUrl.trim().replace(/\/+$/, '');
+  const shareUrl = sessionCode && normalizedBase ? `${normalizedBase}/?cam=${sessionCode}` : '';
 
+  // Auto-generate QR session immediately when the user opens "Público"
   useEffect(() => {
-    if (isOpen) {
-      void onRefreshDevices();
+    if (!isOpen) {
+      autoStartedRef.current = false;
+      return;
     }
-  }, [isOpen, onRefreshDevices]);
+    void onRefreshDevices();
+    if (!sessionCode && !autoStartedRef.current) {
+      autoStartedRef.current = true;
+      onStartSession();
+    }
+  }, [isOpen, sessionCode, onRefreshDevices, onStartSession]);
 
   useEffect(() => {
     if (!selectedDeviceId && availableDevices[0]) {
@@ -122,19 +147,44 @@ export function AudienceCamModal({
     }
   }, [availableDevices, selectedDeviceId]);
 
+  // Bulletproof vector SVG QR generation (with Canvas PNG fallback)
   useEffect(() => {
     if (!shareUrl) {
       setQrDataUrl('');
+      setQrError(null);
       return;
     }
     let active = true;
-    QRCode.toDataURL(shareUrl, { width: 220, margin: 1, color: { dark: '#070707', light: '#F4F1EC' } })
-      .then((url) => {
-        if (active) setQrDataUrl(url);
+    setQrError(null);
+
+    QRCode.toString(shareUrl, {
+      type: 'svg',
+      width: 240,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#070707', light: '#F4F1EC' },
+    })
+      .then((svgText) => {
+        if (!active) return;
+        setQrDataUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`);
       })
-      .catch(() => {
-        if (active) setQrDataUrl('');
-      });
+      .catch(() =>
+        QRCode.toDataURL(shareUrl, {
+          width: 240,
+          margin: 2,
+          color: { dark: '#070707', light: '#F4F1EC' },
+        })
+          .then((pngUrl) => {
+            if (active) setQrDataUrl(pngUrl);
+          })
+          .catch(() => {
+            if (active) {
+              setQrDataUrl('');
+              setQrError('No se pudo renderizar el código QR para la URL indicada.');
+            }
+          }),
+      );
+
     return () => {
       active = false;
     };
@@ -142,19 +192,23 @@ export function AudienceCamModal({
 
   if (!isOpen) return null;
 
-  const handleStart = async () => {
-    setStarting(true);
-    setErrorMsg(null);
+  const handleCopyLink = async () => {
+    if (!shareUrl) return;
     try {
-      await onStartSession();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error de conexión WebRTC');
-    } finally {
-      setStarting(false);
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      // Fallback prompt if clipboard API is unavailable
+      window.prompt('Copia este enlace en el móvil:', shareUrl);
     }
   };
 
   const handleAddCamera = async () => {
+    if (externalCameras.length >= MAX_CAMERAS) {
+      setCamActionError(`Se ha alcanzado el límite máximo de ${MAX_CAMERAS} cámaras simultáneas.`);
+      return;
+    }
     setAddingCam(true);
     setCamActionError(null);
     try {
@@ -185,6 +239,8 @@ export function AudienceCamModal({
     return 'En espera';
   };
 
+  const livePeerCount = peers.filter((p) => p.status === 'live').length;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#070707]/85 p-4 backdrop-blur-xs"
@@ -203,26 +259,16 @@ export function AudienceCamModal({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 bg-[#070707] px-4 py-3">
           <div className="flex items-center gap-2">
             <Smartphone className="h-4 w-4 text-[#FF2A1A]" aria-hidden="true" />
-            <h2 id="cv-audience-title" className="text-sm font-extrabold uppercase tracking-[0.08em] text-[#F4F1EC]">
-              Modo Público · Gestor Multi-Cámara
+            <h2
+              id="cv-audience-title"
+              className="text-sm font-extrabold uppercase tracking-[0.08em] text-[#F4F1EC]"
+            >
+              Modo Público · Multi-Cámara (Hasta {MAX_CAMERAS} cámaras)
             </h2>
           </div>
 
           <div className="flex items-center gap-2">
             <div role="tablist" className="inline-flex rounded-[4px] border border-white/12 bg-[#0D0D0F] p-0.5">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'external'}
-                onClick={() => setActiveTab('external')}
-                className={`rounded-[3px] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.06em] ${
-                  activeTab === 'external'
-                    ? 'bg-[#A80D12] text-white border border-[#FF2A1A]'
-                    : 'text-[#A9A5A0] hover:text-[#F4F1EC]'
-                }`}
-              >
-                Cámaras Exteriores ({externalCameras.length})
-              </button>
               <button
                 type="button"
                 role="tab"
@@ -234,7 +280,20 @@ export function AudienceCamModal({
                     : 'text-[#A9A5A0] hover:text-[#F4F1EC]'
                 }`}
               >
-                Móviles QR ({peers.length})
+                Móviles QR ({peers.length}/{MAX_CAMERAS})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'external'}
+                onClick={() => setActiveTab('external')}
+                className={`rounded-[3px] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.06em] ${
+                  activeTab === 'external'
+                    ? 'bg-[#A80D12] text-white border border-[#FF2A1A]'
+                    : 'text-[#A9A5A0] hover:text-[#F4F1EC]'
+                }`}
+              >
+                Cámaras Exteriores ({externalCameras.length}/{MAX_CAMERAS})
               </button>
             </div>
 
@@ -251,17 +310,265 @@ export function AudienceCamModal({
 
         {/* Body */}
         <div className="cv-scroll flex-1 overflow-y-auto p-4">
-          {activeTab === 'external' ? (
+          {activeTab === 'mobile' ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              <div className="space-y-3 sm:col-span-7">
+                <div className="flex flex-wrap items-center gap-2">
+                  {!sessionCode ? (
+                    <button
+                      type="button"
+                      onClick={onStartSession}
+                      className="ds-btn-primary inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em]"
+                    >
+                      <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Generar QR e Iniciar Sesión</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={onRegenerateSession}
+                        className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2.5 py-1.5 text-xs font-bold uppercase"
+                        title="Generar nuevo código de sesión y código QR"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5 text-[#FF2A1A]" aria-hidden="true" />
+                        <span>Regenerar QR</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onStopSession}
+                        className="rounded-[3px] border border-[#FF4D4D] bg-[#5E0B10] px-2.5 py-1.5 text-xs font-bold uppercase text-white hover:bg-[#A80D12]"
+                      >
+                        Detener ({sessionCode})
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={onAddAudienceLayer}
+                    className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2.5 py-1.5 text-xs font-bold"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-[#FF2A1A]" aria-hidden="true" />
+                    <span>Añadir capa &apos;Cámara del Público&apos;</span>
+                  </button>
+                </div>
+
+                {/* WebRTC Signaling Status Banner */}
+                {sessionCode && (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-[3px] border px-2.5 py-1.5 text-[11px] ${
+                      signalingStatus === 'ready'
+                        ? 'border-[#50C878]/50 bg-[#0A1910] text-[#50C878]'
+                        : signalingStatus === 'error'
+                          ? 'border-[#FFB020]/60 bg-[#261409] text-[#FFB020]'
+                          : 'border-white/15 bg-[#151517] text-[#A9A5A0]'
+                    }`}
+                  >
+                    <span>
+                      {signalingMessage ||
+                        (signalingStatus === 'ready'
+                          ? `Señalización WebRTC activa · Hasta ${MAX_CAMERAS} móviles simultáneos`
+                          : 'Conectando señalización WebRTC...')}
+                    </span>
+                    {signalingStatus === 'error' && (
+                      <button
+                        type="button"
+                        onClick={onReconnectSignaling}
+                        className="rounded-[2px] border border-[#FFB020]/70 bg-[#070707] px-2 py-0.5 text-[10px] font-bold uppercase text-[#FFB020] hover:bg-[#FFB020]/15"
+                      >
+                        Reconectar
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className="block space-y-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A9A5A0]">
+                      Admisión previa
+                    </span>
+                    <select
+                      value={manualAdmission ? 'manual' : 'auto'}
+                      onChange={(ev) => onManualAdmissionChange(ev.target.value === 'manual')}
+                      className="w-full rounded-[3px] border border-white/12 bg-[#151517] px-2.5 py-1.5 text-xs text-[#F4F1EC]"
+                    >
+                      <option value="manual">Manual (Recomendado)</option>
+                      <option value="auto">Automática (Directo a Visual)</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A9A5A0]">
+                      URL base HTTPS (para QR móvil)
+                    </span>
+                    <input
+                      type="url"
+                      value={baseUrl}
+                      onChange={(ev) => setBaseUrl(ev.target.value)}
+                      className="w-full rounded-[3px] border border-white/12 bg-[#151517] px-2.5 py-1.5 ds-tabular text-xs text-[#F4F1EC]"
+                    />
+                  </label>
+                </div>
+
+                {/* Connected Mobile Cameras (up to 4 simultaneous) */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#A9A5A0]">
+                      Cámaras móviles conectadas ({peers.length}/{MAX_CAMERAS}) · En visual: {livePeerCount}
+                    </h3>
+                    <span className="text-[10px] text-[#A9A5A0]">Máximo {MAX_CAMERAS} simultáneas</span>
+                  </div>
+
+                  {peers.length === 0 ? (
+                    <div className="rounded-[4px] border border-dashed border-white/15 bg-[#070707] p-3 text-xs text-[#A9A5A0]">
+                      Escanea el código QR desde hasta {MAX_CAMERAS} teléfonos móviles simultáneos (640×480 · 15–24 FPS solo vídeo). Cada móvil puede insertarse como capa independiente en el Stage.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {peers.map((p) => (
+                        <div
+                          key={p.peerId}
+                          className={`overflow-hidden rounded-[4px] border bg-[#151517] ${
+                            p.status === 'live' ? 'border-[#FF2A1A]' : 'border-white/12'
+                          }`}
+                        >
+                          <div className="relative aspect-video w-full border-b border-white/10 bg-[#070707]">
+                            <CameraPreviewVideo stream={p.stream ?? null} />
+                            <span
+                              className={`pointer-events-none absolute top-1.5 left-1.5 rounded-[2px] border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                                p.status === 'live'
+                                  ? 'border-[#FF2A1A] bg-[#5E0B10]/90 text-white'
+                                  : p.status === 'available'
+                                    ? 'border-[#50C878]/60 bg-[#070707]/85 text-[#50C878]'
+                                    : 'border-[#FFB020]/60 bg-[#070707]/85 text-[#FFB020]'
+                              }`}
+                            >
+                              {p.status === 'live'
+                                ? 'EN VISUAL'
+                                : p.status === 'available'
+                                  ? 'Disponible'
+                                  : 'En espera'}
+                            </span>
+                          </div>
+                          <div className="space-y-1.5 p-2 text-xs">
+                            <div className="font-bold text-[#F4F1EC]">{p.label}</div>
+                            <div className="flex flex-wrap items-center gap-1">
+                              {p.status === 'pending' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onAdmitPeer(p.peerId)}
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-[3px] border border-[#50C878] bg-[#50C878]/15 px-2 py-1 text-[10px] font-bold uppercase text-[#50C878]"
+                                >
+                                  <Check className="h-3 w-3" />
+                                  <span>Admitir</span>
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => onSetLivePeer(p.peerId)}
+                                    className={`flex-1 rounded-[3px] border px-2 py-1 text-[10px] font-bold uppercase ${
+                                      p.status === 'live'
+                                        ? 'border-[#FF2A1A] bg-[#5E0B10] text-white'
+                                        : 'ds-btn-primary'
+                                    }`}
+                                  >
+                                    {p.status === 'live' ? 'Quitar' : 'En Visual'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onInsertPeerToStage(p.peerId, p.label)}
+                                    className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2 py-1 text-[10px] font-bold uppercase"
+                                    title="Insertar este móvil como capa independiente en Stage"
+                                  >
+                                    <Plus className="h-3 w-3 text-[#FF2A1A]" aria-hidden="true" />
+                                    <span>Stage</span>
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onRejectPeer(p.peerId)}
+                                aria-label={`Desconectar ${p.label}`}
+                                className="rounded-[2px] p-1 text-[#A9A5A0] hover:bg-[#5E0B10] hover:text-[#FF4D4D]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Instant Crisp Vector QR Panel */}
+              <div className="flex flex-col items-center justify-center rounded-[4px] border border-[#A80D12]/60 bg-[#070707] p-4 text-center sm:col-span-5">
+                {qrDataUrl && sessionCode ? (
+                  <>
+                    <span className="mb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-[#FF2A1A]">
+                      ESCANEA CON TU MÓVIL · HASTA {MAX_CAMERAS} CÁMARAS
+                    </span>
+                    <img
+                      src={qrDataUrl}
+                      alt={`Código QR para sesión ${sessionCode}`}
+                      className="h-52 w-52 rounded-[4px] border border-white/15 bg-[#F4F1EC] p-2 shadow-lg"
+                    />
+                    <div className="mt-2.5 ds-tabular text-sm font-extrabold uppercase tracking-[0.16em] text-[#FF2A1A]">
+                      Sesión {sessionCode}
+                    </div>
+                    <a
+                      href={shareUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 max-w-full break-all ds-tabular text-[10px] text-[#A9A5A0] underline decoration-[#FF2A1A] hover:text-[#F4F1EC]"
+                    >
+                      {shareUrl}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyLink()}
+                      className="ds-btn-secondary mt-2.5 inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1 text-[11px] font-bold uppercase"
+                    >
+                      {copiedLink ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-[#50C878]" aria-hidden="true" />
+                          <span className="text-[#50C878]">Enlace copiado</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5 text-[#FF2A1A]" aria-hidden="true" />
+                          <span>Copiar enlace móvil</span>
+                        </>
+                      )}
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center gap-3 py-8 text-xs text-[#A9A5A0]">
+                    <img
+                      src={assetUrl('icons/icon-master.svg')}
+                      alt=""
+                      className="h-12 w-12 opacity-75"
+                      aria-hidden="true"
+                    />
+                    <span>{qrError || 'Pulsa «Generar QR e Iniciar Sesión» para mostrar el código QR'}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
             <div className="space-y-4">
-              {/* Add External Camera Bar */}
+              {/* Add External Camera Bar (up to 4 simultaneous) */}
               <section className="rounded-[4px] border border-white/12 bg-[#151517] p-3 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-xs font-extrabold uppercase tracking-[0.1em] text-[#F4F1EC]">
-                      Añadir cámara exterior (USB / HDMI / Webcam)
+                      Añadir cámara exterior (USB / HDMI / Webcam) · {externalCameras.length}/{MAX_CAMERAS}
                     </h3>
                     <p className="text-[11px] text-[#A9A5A0]">
-                      Soporta 2 o más cámaras simultáneas con vista previa, posición y malla independientes.
+                      Admite hasta {MAX_CAMERAS} cámaras simultáneas con vista previa, posición y malla independientes.
                     </p>
                   </div>
                   <button
@@ -312,12 +619,18 @@ export function AudienceCamModal({
                   <div className="flex items-end sm:col-span-3">
                     <button
                       type="button"
-                      disabled={addingCam}
+                      disabled={addingCam || externalCameras.length >= MAX_CAMERAS}
                       onClick={() => void handleAddCamera()}
                       className="ds-btn-primary inline-flex w-full items-center justify-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.06em] disabled:opacity-40"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{addingCam ? 'Conectando...' : 'Añadir cámara'}</span>
+                      <span>
+                        {addingCam
+                          ? 'Conectando...'
+                          : externalCameras.length >= MAX_CAMERAS
+                            ? `Máximo (${MAX_CAMERAS}/${MAX_CAMERAS})`
+                            : 'Añadir cámara'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -339,7 +652,7 @@ export function AudienceCamModal({
                   <Video className="h-7 w-7 text-[#FF2A1A]/75" aria-hidden="true" />
                   <p>No hay cámaras exteriores configuradas todavía.</p>
                   <p className="text-[11px] text-[#A9A5A0]/80">
-                    Pulsa &quot;Añadir cámara&quot; para conectar una o varias cámaras, previsualizarlas e insertarlas en el Stage.
+                    Pulsa &quot;Añadir cámara&quot; para conectar hasta {MAX_CAMERAS} cámaras, previsualizarlas e insertarlas en el Stage.
                   </p>
                 </div>
               ) : (
@@ -449,166 +762,6 @@ export function AudienceCamModal({
                   })}
                 </div>
               )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-              <div className="space-y-3 sm:col-span-7">
-                <div className="flex flex-wrap items-center gap-2">
-                  {!sessionCode ? (
-                    <button
-                      type="button"
-                      disabled={starting}
-                      onClick={() => void handleStart()}
-                      className="ds-btn-primary inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-bold uppercase tracking-[0.06em] disabled:opacity-40"
-                    >
-                      <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{starting ? 'Cargando...' : 'Iniciar Sesión del Público'}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={onStopSession}
-                      className="rounded-[3px] border border-[#FF4D4D] bg-[#5E0B10] px-3 py-1.5 text-xs font-bold uppercase text-white hover:bg-[#A80D12]"
-                    >
-                      Detener Sesión ({sessionCode})
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={onAddAudienceLayer}
-                    className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2.5 py-1.5 text-xs font-bold"
-                  >
-                    <Plus className="h-3.5 w-3.5 text-[#FF2A1A]" aria-hidden="true" />
-                    <span>Añadir capa &apos;Cámara del Público&apos;</span>
-                  </button>
-                </div>
-
-                {errorMsg && (
-                  <div role="alert" className="rounded-[3px] border border-[#FF4D4D] bg-[#5E0B10]/70 p-2 text-xs text-[#F4F1EC]">
-                    {errorMsg}
-                  </div>
-                )}
-
-                <label className="block space-y-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A9A5A0]">
-                    Admisión previa
-                  </span>
-                  <select
-                    value={manualAdmission ? 'manual' : 'auto'}
-                    onChange={(ev) => onManualAdmissionChange(ev.target.value === 'manual')}
-                    className="w-full rounded-[3px] border border-white/12 bg-[#151517] px-2.5 py-1.5 text-xs text-[#F4F1EC]"
-                  >
-                    <option value="manual">Admisión previa: Manual (Recomendado)</option>
-                    <option value="auto">Admisión automática</option>
-                  </select>
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A9A5A0]">
-                    URL base HTTPS (para QR móvil)
-                  </span>
-                  <input
-                    type="url"
-                    value={baseUrl}
-                    onChange={(ev) => setBaseUrl(ev.target.value)}
-                    className="w-full rounded-[3px] border border-white/12 bg-[#151517] px-2.5 py-1.5 ds-tabular text-xs text-[#F4F1EC]"
-                  />
-                </label>
-
-                <div className="space-y-1.5">
-                  <h3 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#A9A5A0]">
-                    Dispositivos conectados ({peers.length})
-                  </h3>
-                  {peers.length === 0 ? (
-                    <div className="rounded-[4px] border border-dashed border-white/15 bg-[#070707] p-3 text-xs text-[#A9A5A0]">
-                      Ningún móvil conectado todavía. Escanea el QR desde un teléfono (640×480 · 15–24 FPS solo vídeo).
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {peers.map((p) => (
-                        <div
-                          key={p.peerId}
-                          className="flex items-center justify-between gap-2 rounded-[4px] border border-white/12 bg-[#151517] px-2.5 py-2 text-xs"
-                        >
-                          <div>
-                            <div className="font-bold text-[#F4F1EC]">{p.label}</div>
-                            <div className="text-[10px] uppercase tracking-[0.08em] text-[#A9A5A0]">
-                              {p.status === 'live'
-                                ? 'EN VISUAL'
-                                : p.status === 'available'
-                                  ? 'Disponible'
-                                  : 'En espera de admisión'}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            {p.status === 'pending' && (
-                              <button
-                                type="button"
-                                onClick={() => onAdmitPeer(p.peerId)}
-                                className="inline-flex items-center gap-1 rounded-[3px] border border-[#50C878] bg-[#50C878]/15 px-2 py-1 text-[11px] font-bold text-[#50C878]"
-                              >
-                                <Check className="h-3 w-3" />
-                                <span>Admitir</span>
-                              </button>
-                            )}
-                            {p.status !== 'pending' && (
-                              <button
-                                type="button"
-                                onClick={() => onSetLivePeer(p.status === 'live' ? null : p.peerId)}
-                                className={`rounded-[3px] border px-2 py-1 text-[11px] font-bold uppercase ${
-                                  p.status === 'live'
-                                    ? 'border-[#FF2A1A] bg-[#5E0B10] text-white'
-                                    : 'ds-btn-primary'
-                                }`}
-                              >
-                                {p.status === 'live' ? 'Quitar' : 'Enviar a Visual'}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => onRejectPeer(p.peerId)}
-                              aria-label={`Desconectar ${p.label}`}
-                              className="rounded-[2px] p-1 text-[#A9A5A0] hover:bg-[#5E0B10] hover:text-[#FF4D4D]"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Right: QR Preview */}
-              <div className="flex flex-col items-center justify-center rounded-[4px] border border-white/12 bg-[#070707] p-4 text-center sm:col-span-5">
-                {qrDataUrl ? (
-                  <>
-                    <img
-                      src={qrDataUrl}
-                      alt={`Código QR para sesión ${sessionCode}`}
-                      className="h-48 w-48 rounded-[3px] bg-[#F4F1EC] p-2"
-                    />
-                    <div className="mt-2 ds-tabular text-xs font-extrabold uppercase tracking-[0.12em] text-[#FF2A1A]">
-                      Sesión {sessionCode}
-                    </div>
-                    <a
-                      href={shareUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-1 max-w-full truncate ds-tabular text-[10px] text-[#A9A5A0] underline decoration-[#FF2A1A] hover:text-[#F4F1EC]"
-                    >
-                      {shareUrl}
-                    </a>
-                  </>
-                ) : (
-                  <div className="flex flex-col items-center gap-3 py-8 text-xs text-[#A9A5A0]">
-                    <img src={assetUrl('icons/icon-master.svg')} alt="" className="h-12 w-12 opacity-75" aria-hidden="true" />
-                    <span>Inicia una sesión para generar el QR</span>
-                  </div>
-                )}
-              </div>
             </div>
           )}
         </div>

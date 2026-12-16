@@ -6,6 +6,7 @@ Consola web de visuales en tiempo real con compositor **WebGL2/WebGL1 multi-pasa
 
 - **URL pública (GitHub Pages):** https://araico77.github.io/camavisual-studio/
 - **Repositorio público:** https://github.com/Araico77/camavisual-studio
+- **Autoría:** App creada por **Josi Ayensa** · Modificada y editada por **Rubén Araico**
 
 ---
 

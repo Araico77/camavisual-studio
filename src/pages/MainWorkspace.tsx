@@ -67,7 +67,7 @@ import { MidiEngine } from '../services/midiEngine';
 import { MediaSourceManager, type VideoInputDeviceInfo } from '../services/mediaSources';
 import { StageSyncBus } from '../services/stageSync';
 import { GestureEngine } from '../services/gestureEngine';
-import { AudienceHostSession } from '../services/audienceRtc';
+import { AudienceHostSession, type SignalingStatus } from '../services/audienceRtc';
 import { exportCanvasVideo } from '../services/videoExporter';
 import { WebGLCompositor } from '../engine/webglCompositor';
 import { fetchDemoShow2 } from '../utils/demoShow2Loader';
@@ -215,6 +215,8 @@ export function MainWorkspace() {
   });
   const [handState, setHandState] = useState<HandMetrics>(EMPTY_HAND);
   const [audienceSessionCode, setAudienceSessionCode] = useState<string>('');
+  const [audienceSignalingStatus, setAudienceSignalingStatus] = useState<SignalingStatus>('idle');
+  const [audienceSignalingMessage, setAudienceSignalingMessage] = useState<string | null>(null);
   const [audienceManual, setAudienceManual] = useState<boolean>(true);
   const [audiencePeers, setAudiencePeers] = useState<AudiencePeer[]>([]);
 
@@ -335,7 +337,18 @@ export function MainWorkspace() {
     const midi = new MidiEngine();
     const media = new MediaSourceManager();
     const gesture = new GestureEngine();
-    const audienceHost = new AudienceHostSession((peers) => setAudiencePeers(peers));
+    const audienceHost = new AudienceHostSession(
+      (peers) => {
+        setAudiencePeers(peers);
+        media.syncAudiencePeerStreams(peers);
+        const primaryLive = peers.find((p) => p.status === 'live' && p.stream);
+        media.setAudienceStream(primaryLive?.stream ?? null);
+      },
+      (status, message) => {
+        setAudienceSignalingStatus(status);
+        setAudienceSignalingMessage(message ?? null);
+      },
+    );
     const stageBus = new StageSyncBus((msg) => {
       if (msg.type === 'STAGE_READY' || msg.type === 'PONG') {
         stagePopupConnectedRef.current = true;
@@ -1925,17 +1938,22 @@ export function MainWorkspace() {
       )}
 
       {/* Sober Editorial Footer Strip */}
-      <footer className="flex shrink-0 items-center justify-between border-t border-white/12 bg-[#070707] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#A9A5A0]">
-        <div className="flex items-center gap-2">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/12 bg-[#070707] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A9A5A0]">
+        <div className="flex flex-wrap items-center gap-2">
           <img src={assetUrl('icons/icon-small.svg')} alt="" className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="text-[#F4F1EC]">Wow! Studio</span>
+          <span className="text-white/20">|</span>
+          <span className="normal-case tracking-[0.04em] text-[#A9A5A0]">
+            App creada por <strong className="text-[#F4F1EC]">Josi Ayensa</strong> · Modificada y editada por{' '}
+            <strong className="text-[#F4F1EC]">Rubén Araico</strong>
+          </span>
         </div>
         <div className="flex items-center gap-2 ds-tabular">
           <span>{show.aspectRatio}</span>
           <span className="text-white/20">|</span>
           <span>{show.lfoBpm} BPM</span>
-          <span className="hidden md:inline text-white/20">|</span>
-          <span className="hidden md:inline">ENTER: DIRECTO · B: BLACKOUT · CTRL+Z: DESHACER</span>
+          <span className="hidden xl:inline text-white/20">|</span>
+          <span className="hidden xl:inline">ENTER: DIRECTO · B: BLACKOUT · CTRL+Z: DESHACER</span>
         </div>
       </footer>
 
@@ -2205,20 +2223,31 @@ export function MainWorkspace() {
       <AudienceCamModal
         isOpen={audienceModalOpen}
         sessionCode={audienceSessionCode}
+        signalingStatus={audienceSignalingStatus}
+        signalingMessage={audienceSignalingMessage}
         manualAdmission={audienceManual}
         onManualAdmissionChange={(manual) => {
           setAudienceManual(manual);
           audienceHostRef.current?.setManualAdmission(manual);
         }}
         peers={audiencePeers}
-        onStartSession={async () => {
-          const code = (await audienceHostRef.current?.start()) ?? '';
+        onStartSession={() => {
+          const code = audienceHostRef.current?.start() ?? '';
           setAudienceSessionCode(code);
+        }}
+        onRegenerateSession={() => {
+          const code = audienceHostRef.current?.start() ?? '';
+          setAudienceSessionCode(code);
+          announce(`Nuevo código QR generado: ${code}`);
+        }}
+        onReconnectSignaling={() => {
+          audienceHostRef.current?.reconnectSignaling();
         }}
         onStopSession={() => {
           audienceHostRef.current?.stop();
           setAudienceSessionCode('');
           mediaManagerRef.current?.setAudienceStream(null);
+          mediaManagerRef.current?.clearAudiencePeerStreams();
         }}
         onAdmitPeer={(peerId) => audienceHostRef.current?.admitPeer(peerId)}
         onSetLivePeer={(peerId) => {
@@ -2229,6 +2258,17 @@ export function MainWorkspace() {
         onAddAudienceLayer={() => {
           handleAddLayer('audienceCam');
           setAudienceModalOpen(false);
+        }}
+        onInsertPeerToStage={(peerId, label) => {
+          const layer = createLayer('audienceCam', {
+            name: label,
+            cameraId: peerId,
+          });
+          mutateEditingLayers((ls) => [layer, ...ls]);
+          setSelectedLayerId(layer.id);
+          setSelectedLayerIds([layer.id]);
+          setAudienceModalOpen(false);
+          announce(`Cámara móvil insertada en Stage: ${label}`);
         }}
         externalCameras={externalCameras}
         availableDevices={availableVideoDevices}
