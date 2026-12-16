@@ -58,6 +58,10 @@ import { WebGLCompositor } from '../engine/webglCompositor';
 import { fetchDemoShow2 } from '../utils/demoShow2Loader';
 import { assetUrl } from '../utils/assetUrl';
 import {
+  revokeUploadedAssetUrls,
+  type UploadedLayerAsset,
+} from '../utils/filePreview';
+import {
   downloadJsonFile,
   validateLayerJson,
   validateShowJson,
@@ -99,6 +103,24 @@ export function MainWorkspace() {
   const [show, setShow] = useState<Show>(() => loadShowFromLocal());
   const [studio, setStudio] = useState<StudioState>(() => loadStudioFromLocal());
   const [favorites, setFavorites] = useState<GeneratorId[]>(() => loadFavoriteLayers());
+  const [uploadedAssets, setUploadedAssets] = useState<UploadedLayerAsset[]>([]);
+  const uploadedAssetsRef = useRef<UploadedLayerAsset[]>([]);
+  uploadedAssetsRef.current = uploadedAssets;
+  const sceneMediaUrlsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    return () => {
+      uploadedAssetsRef.current.forEach((asset) => revokeUploadedAssetUrls(asset));
+      sceneMediaUrlsRef.current.forEach((url) => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // Ignore already revoked URLs
+        }
+      });
+      sceneMediaUrlsRef.current = [];
+    };
+  }, []);
 
   // Undo / Redo stacks for Show
   const [undoStack, setUndoStack] = useState<Show[]>([]);
@@ -1464,6 +1486,7 @@ export function MainWorkspace() {
       <AddLayerModal
         isOpen={addLayerOpen}
         favorites={favorites}
+        uploadedAssets={uploadedAssets}
         onToggleFavorite={(id) => {
           setFavorites((prev) => {
             const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
@@ -1472,6 +1495,69 @@ export function MainWorkspace() {
           });
         }}
         onSelectGenerator={handleAddLayer}
+        onAddUploadedAsset={(asset) => {
+          setUploadedAssets((prev) => [asset, ...prev]);
+          announce(`Archivo de capa subido: ${asset.name}`);
+        }}
+        onUpdateUploadedAsset={(id, patch) => {
+          setUploadedAssets((prev) =>
+            prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+          );
+        }}
+        onReplaceUploadedAsset={(id, nextAsset) => {
+          setUploadedAssets((prev) =>
+            prev.map((item) => {
+              if (item.id === id) {
+                if (item.objectUrl !== nextAsset.objectUrl) {
+                  revokeUploadedAssetUrls(item);
+                }
+                return nextAsset;
+              }
+              return item;
+            }),
+          );
+          announce(`Capa reemplazada: ${nextAsset.name}`);
+        }}
+        onDeleteUploadedAsset={(id) => {
+          setUploadedAssets((prev) => {
+            const target = prev.find((item) => item.id === id);
+            if (target) revokeUploadedAssetUrls(target);
+            return prev.filter((item) => item.id !== id);
+          });
+          announce('Archivo de capa eliminado');
+        }}
+        onUseUploadedAssetInScene={(asset) => {
+          const gen: GeneratorId =
+            asset.kind === 'video' ? 'video' : asset.kind === 'image' ? 'image' : 'text';
+          let sceneUrl = asset.objectUrl;
+          if ((gen === 'video' || gen === 'image') && asset.file) {
+            sceneUrl = URL.createObjectURL(asset.file);
+            sceneMediaUrlsRef.current.push(sceneUrl);
+          }
+          const layer = createLayer(gen, {
+            name: asset.name || asset.fileName,
+            ...(gen === 'video' ? { videoUrl: sceneUrl, mediaName: asset.fileName } : {}),
+            ...(gen === 'image' ? { mediaUrl: sceneUrl, mediaName: asset.fileName } : {}),
+            ...(gen === 'text'
+              ? {
+                  textConfig: {
+                    content: asset.name || asset.fileName,
+                    fontFamily: '"Roboto Condensed", Arial, sans-serif',
+                    fontSize: 96,
+                    align: 'center',
+                    bold: true,
+                    italic: false,
+                    color: '#F4F1EC',
+                    strokeColor: '#FF2A1A',
+                    strokeWidth: 0,
+                  },
+                }
+              : {}),
+          });
+          mutateEditingLayers((layers) => [layer, ...layers]);
+          setSelectedLayerId(layer.id);
+          announce(`Capa añadida a la escena: ${layer.name}`);
+        }}
         onClose={() => setAddLayerOpen(false)}
       />
 
