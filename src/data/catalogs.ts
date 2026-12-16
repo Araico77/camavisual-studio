@@ -18,6 +18,7 @@ export const GENERATOR_CATEGORIES: GeneratorCategory[] = [
   'Atmósfera y Orgánico',
   'Cámaras, Media y Custom',
   'ikasNOVA',
+  'starwars',
 ];
 
 const P = (
@@ -100,6 +101,24 @@ export const GENERATORS: GeneratorMeta[] = [
   { id: 'ikasRejillaMicrofono', label: 'Rejilla de Micrófono', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Cápsula ovalada con malla perforada de puntos.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'ikasSurcosVinilo', label: 'Surcos de Vinilo', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Microsurcos concéntricos de disco de vinilo con borde limpio.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'ikasRejillaFrecuencia', label: 'Rejilla de Frecuencia', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Osciloscopio cuadriculado con cuatro curvas de frecuencia.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+
+  // 7. starwars (16)
+  { id: 'swHiperespacio', label: 'Hiperespacio', category: 'starwars', gpu: 'GPU Bajo', description: 'Estelas radiales de salto al hiperespacio con alfa transparente.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swCampoEstrellas', label: 'Campo de Estrellas', category: 'starwars', gpu: 'GPU Bajo', description: 'Estrellas espaciales centelleantes sobre fondo transparente.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swDisparosLaser', label: 'Disparos Láser', category: 'starwars', gpu: 'GPU Bajo', description: 'Ráfagas láser en movimiento con cabeza incandescente y estela.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swImpactoBlaster', label: 'Impacto Blaster', category: 'starwars', gpu: 'GPU Bajo', description: 'Destello radial ámbar-blanco con onda expansiva de impacto.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swRejillaLaser', label: 'Rejilla Láser', category: 'starwars', gpu: 'GPU Bajo', description: 'Horizonte táctico en perspectiva con retícula láser roja.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swPanelesPared', label: 'Paneles de Pared', category: 'starwars', gpu: 'GPU Bajo', description: 'Mamparos metálicos modulares de nave espacial con detalles lumínicos.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swPasilloEstelar', label: 'Pasillo Estelar', category: 'starwars', gpu: 'GPU Bajo', description: 'Costillas arquitectónicas en túnel de corredor estelar.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swFranjasPeligro', label: 'Franjas de Peligro', category: 'starwars', gpu: 'GPU Bajo', description: 'Marco industrial de alerta con franjas diagonales ámbar y rojas.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swModulosTecnicos', label: 'Módulos Técnicos', category: 'starwars', gpu: 'GPU Bajo', description: 'Paneles de ingeniería con rejillas de ventilación y barras de estado.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swEscudoEnergia', label: 'Escudo de Energía', category: 'starwars', gpu: 'GPU Bajo', description: 'Cúpula deflectora con arcos de energía y parpadeo eléctrico.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swBatallaEspacial', label: 'Batalla Espacial', category: 'starwars', gpu: 'GPU Bajo', description: 'Trazadores láser cruzados en combate espacial dinámico.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swReactorCentral', label: 'Reactor Central', category: 'starwars', gpu: 'GPU Bajo', description: 'Núcleo energético incandescente con anillos de contención pulsantes.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swHologramaTactico', label: 'Holograma Táctico', category: 'starwars', gpu: 'GPU Bajo', description: 'Proyección holográfica cuadriculada con scanlines y parpadeo.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swTunelHiperespacio', label: 'Túnel de Hiperespacio', category: 'starwars', gpu: 'GPU Bajo', description: 'Vórtice radial de anillos y radios luminosos a velocidad luz.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swEstructuraHexagonal', label: 'Estructura Hexagonal', category: 'starwars', gpu: 'GPU Bajo', description: 'Blindaje en panal hexagonal metálico con celdas activas.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swTerminalDatos', label: 'Terminal de Datos', category: 'starwars', gpu: 'GPU Bajo', description: 'Matriz de bloques de telemetría con barrido CRT.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
 ];
 
 export const GENERATOR_MAP: Record<GeneratorId, GeneratorMeta> = Object.fromEntries(

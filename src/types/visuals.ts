@@ -12,7 +12,8 @@ export type GeneratorCategory =
   | 'Audio y Ondas'
   | 'Atmósfera y Orgánico'
   | 'Cámaras, Media y Custom'
-  | 'ikasNOVA';
+  | 'ikasNOVA'
+  | 'starwars';
 
 export type GeneratorId =
   // Geometría y Líneas (12)
@@ -79,7 +80,24 @@ export type GeneratorId =
   | 'ikasDialSintonizador'
   | 'ikasRejillaMicrofono'
   | 'ikasSurcosVinilo'
-  | 'ikasRejillaFrecuencia';
+  | 'ikasRejillaFrecuencia'
+  // starwars (16)
+  | 'swHiperespacio'
+  | 'swCampoEstrellas'
+  | 'swDisparosLaser'
+  | 'swImpactoBlaster'
+  | 'swRejillaLaser'
+  | 'swPanelesPared'
+  | 'swPasilloEstelar'
+  | 'swFranjasPeligro'
+  | 'swModulosTecnicos'
+  | 'swEscudoEnergia'
+  | 'swBatallaEspacial'
+  | 'swReactorCentral'
+  | 'swHologramaTactico'
+  | 'swTunelHiperespacio'
+  | 'swEstructuraHexagonal'
+  | 'swTerminalDatos';
 
 export type PostFxId =
   | 'shapeMask'

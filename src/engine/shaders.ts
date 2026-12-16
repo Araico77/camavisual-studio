@@ -60,6 +60,22 @@ export const GENERATOR_INDEX: Record<GeneratorId, number> = {
   ikasRejillaMicrofono: 56,
   ikasSurcosVinilo: 57,
   ikasRejillaFrecuencia: 58,
+  swHiperespacio: 59,
+  swCampoEstrellas: 60,
+  swDisparosLaser: 61,
+  swImpactoBlaster: 62,
+  swRejillaLaser: 63,
+  swPanelesPared: 64,
+  swPasilloEstelar: 65,
+  swFranjasPeligro: 66,
+  swModulosTecnicos: 67,
+  swEscudoEnergia: 68,
+  swBatallaEspacial: 69,
+  swReactorCentral: 70,
+  swHologramaTactico: 71,
+  swTunelHiperespacio: 72,
+  swEstructuraHexagonal: 73,
+  swTerminalDatos: 74,
 };
 
 export const POST_FX_INDEX: Record<PostFxId, number> = {
@@ -229,6 +245,11 @@ float sdPentagon(vec2 q, float r) {
   float seg = 2.0 * PI / 5.0;
   float d = cos(seg * 0.5) / cos(mod(a + seg * 0.5, seg) - seg * 0.5);
   return length(q) - r * d;
+}
+
+float hexDist(vec2 q) {
+  q = abs(q);
+  return max(q.x * 0.866025 + q.y * 0.5, q.y);
 }
 
 void main() {
@@ -687,6 +708,196 @@ void main() {
       }
       col = rsRed * inten;
       alpha = a;
+    }
+  } else if (u_genId >= 59 && u_genId <= 74) {
+    // starwars Space Opera WebGL layers (transparent alpha)
+    vec3 swRed = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(1.0, 0.10, 0.045), u_colorShift), 0.0, 1.0)
+      : vec3(1.0, 0.10, 0.045);
+    vec3 swDeep = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(0.55, 0.025, 0.035), u_colorShift), 0.0, 1.0)
+      : vec3(0.55, 0.025, 0.035);
+    vec3 swAmber = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(1.0, 0.48, 0.10), u_colorShift), 0.0, 1.0)
+      : vec3(1.0, 0.48, 0.10);
+    vec3 swWhite = vec3(0.96, 0.94, 0.90);
+    vec3 swSteel = vec3(0.28, 0.30, 0.34);
+    vec2 suv = (tuv - 0.5) / max(0.15, u_scale) + 0.5;
+    vec2 sp = (tuv - 0.5) * vec2(aspect, 1.0) / max(0.15, u_scale);
+
+    if (u_genId == 59) {
+      // 01_hiperespacio
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float rays = abs(sin(a * (52.0 * dens) + sin(r * 8.0) * 0.4));
+      float streak = 1.0 - smoothstep(0.02, 0.12, rays);
+      float spd = fract(r * 4.0 - t * 1.8);
+      float dash = smoothstep(0.0, 0.18, spd) * smoothstep(0.9, 0.35, spd);
+      col = mix(swDeep, swWhite, dash * 0.55) * inten;
+      alpha = streak * dash * smoothstep(0.04, 0.25, r) * 0.85;
+    } else if (u_genId == 60) {
+      // 02_campo_de_estrellas
+      vec2 ep = suv * vec2(aspect, 1.0) * (70.0 * dens);
+      vec2 cell = floor(ep);
+      vec2 f = fract(ep) - 0.5;
+      float h = hash21(cell);
+      float star = (1.0 - smoothstep(0.0, 0.05 + h * 0.08, length(f))) * step(0.76, h);
+      float twinkle = 0.55 + 0.45 * sin(t * 0.8 + h * 40.0);
+      col = mix(swWhite, swRed, h * 0.3) * inten;
+      alpha = star * twinkle * 0.75;
+    } else if (u_genId == 61) {
+      // 03_disparos_laser
+      float a = 0.0;
+      for (int i = 0; i < 8; i++) {
+        float fi = float(i);
+        float off = mod(fi * 0.173, 1.0);
+        float lt = fract(t * (0.12 + off * 0.06) + off);
+        float x = mix(-0.2, 1.2, lt);
+        float y = 0.18 + off * 0.7;
+        vec2 d = suv - vec2(x, y);
+        float bolt = 1.0 - smoothstep(0.0, 0.008, abs(d.y));
+        float head = 1.0 - smoothstep(0.0, 0.06, length(d));
+        float tail = smoothstep(-0.18, 0.0, d.x) * smoothstep(0.0, -0.12, d.x);
+        a = max(a, bolt * tail * 0.85 + head * 0.9);
+      }
+      col = mix(swRed, swWhite, 0.35) * inten;
+      alpha = a;
+    } else if (u_genId == 62) {
+      // 04_impacto_blaster
+      float r = length(sp);
+      float flash = exp(-r * 9.0);
+      float ring = 1.0 - smoothstep(0.0, 0.008, abs(r - fract(t * 0.35) * 0.55));
+      float rays = pow(abs(sin(atan(sp.y, sp.x) * (24.0 * dens))), 30.0) * exp(-r * 4.0);
+      col = mix(swAmber, swWhite, flash) * inten;
+      alpha = flash * 0.9 + ring * 0.55 + rays * 0.5;
+    } else if (u_genId == 63) {
+      // 05_rejilla_laser
+      float perspective = 1.0 / max(0.08, suv.y);
+      float gx = abs(fract((suv.x - 0.5) * (12.0 * dens) * perspective) - 0.5);
+      float gy = abs(fract(perspective * (7.0 * dens) - t * 0.2) - 0.5);
+      float grid = (1.0 - smoothstep(0.0, 0.04, gx)) + (1.0 - smoothstep(0.0, 0.04, gy));
+      float horizon = smoothstep(0.42, 0.08, suv.y);
+      col = swRed * inten;
+      alpha = grid * horizon * 0.45;
+    } else if (u_genId == 64) {
+      // 06_paneles_de_pared
+      vec2 wp = suv * vec2(14.0, 8.0) * dens;
+      vec2 cell = floor(wp);
+      vec2 f = fract(wp);
+      float h = hash21(cell);
+      float border = 1.0 - smoothstep(0.0, 0.025, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+      float inset = step(0.12, f.x) * step(f.x, 0.88) * step(0.12, f.y) * step(f.y, 0.88);
+      float detail = step(0.45, h) * (1.0 - smoothstep(0.0, 0.04, abs(f.y - 0.22)));
+      col = mix(swSteel, swRed, h * 0.55) * inten;
+      alpha = border * 0.22 + detail * inset * 0.35;
+    } else if (u_genId == 65) {
+      // 07_pasillo_estelar
+      vec2 cp = (suv - vec2(0.5, 0.52)) * vec2(aspect, 1.0);
+      float z = 1.0 / max(0.08, abs(cp.y));
+      float x = cp.x * z;
+      float ribs = abs(fract(z * (9.0 * dens) - t * 0.12) - 0.5);
+      float line = 1.0 - smoothstep(0.0, 0.035, ribs);
+      float side = smoothstep(0.0, 0.06, abs(x) - 1.0);
+      col = mix(swSteel, swRed, 0.35) * inten;
+      alpha = line * (0.28 + side * 0.35) * smoothstep(0.0, 0.2, abs(cp.y));
+    } else if (u_genId == 66) {
+      // 08_franjas_de_peligro
+      float stripe = abs(fract((suv.x + suv.y) * (18.0 * dens)) - 0.5);
+      float line = 1.0 - smoothstep(0.20, 0.24, stripe);
+      float frame = step(0.08, suv.x) * step(suv.x, 0.92) * step(0.15, suv.y) * step(suv.y, 0.85);
+      float edge = 1.0 - smoothstep(0.0, 0.007, min(min(abs(suv.x - 0.08), abs(suv.x - 0.92)), min(abs(suv.y - 0.15), abs(suv.y - 0.85))));
+      col = mix(swAmber, swRed, line) * inten;
+      alpha = line * frame * 0.35 + edge * 0.75;
+    } else if (u_genId == 67) {
+      // 09_modulos_tecnicos
+      vec2 mp = suv * vec2(10.0, 6.0) * dens;
+      vec2 cell = floor(mp);
+      vec2 f = fract(mp);
+      float h = hash21(cell);
+      float frame = 1.0 - smoothstep(0.0, 0.03, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+      float bar = step(0.16, f.y) * step(f.y, 0.24) * step(0.18, f.x) * step(f.x, 0.82);
+      float vent = step(0.72, f.y) * step(f.y, 0.78) * step(0.2, f.x) * step(f.x, 0.8) * step(0.5, h);
+      col = mix(swSteel, swRed, h * 0.4) * inten;
+      alpha = frame * 0.2 + bar * 0.35 + vent * 0.3;
+    } else if (u_genId == 68) {
+      // 10_escudo_de_energia
+      float r = length(sp);
+      float arcs = abs(sin(atan(sp.y, sp.x) * (12.0 * dens) + r * 30.0));
+      float arc = 1.0 - smoothstep(0.0, 0.10, arcs);
+      float ring = 1.0 - smoothstep(0.0, 0.008, abs(r - 0.42));
+      float flicker = 0.8 + 0.2 * sin(t * 12.0);
+      col = mix(swRed, swWhite, arc * 0.4) * inten;
+      alpha = (arc * 0.25 + ring * 0.65) * flicker;
+    } else if (u_genId == 69) {
+      // 11_batalla_espacial
+      float a = 0.0;
+      for (int i = 0; i < 6; i++) {
+        float fi = float(i);
+        float y = 0.15 + fi * 0.14;
+        float dir = mod(fi, 2.0) * 2.0 - 1.0;
+        float x = fract(t * (0.08 + fi * 0.012) + fi * 0.17) * 1.4 - 0.2;
+        float d = abs(suv.y - y - (suv.x - x) * 0.22 * dir);
+        float laser = 1.0 - smoothstep(0.0, 0.004, d);
+        float segment = smoothstep(0.0, 0.12, suv.x) * smoothstep(1.0, 0.88, suv.x);
+        a = max(a, laser * segment * 0.7);
+      }
+      col = swRed * inten;
+      alpha = a;
+    } else if (u_genId == 70) {
+      // 12_reactor_central
+      float r = length(sp);
+      float core = exp(-r * 10.0);
+      float rings = abs(sin(r * (55.0 * dens) - t * 2.0));
+      float ringLine = 1.0 - smoothstep(0.0, 0.09, rings);
+      float mask = smoothstep(0.02, 0.14, r) * smoothstep(0.5, 0.28, r);
+      col = mix(swAmber, swWhite, core) * inten;
+      alpha = core + ringLine * mask * 0.55;
+    } else if (u_genId == 71) {
+      // 13_holograma_tactico
+      float gx = abs(fract(suv.x * (28.0 * dens)) - 0.5);
+      float gy = abs(fract(suv.y * (18.0 * dens)) - 0.5);
+      float grid = (1.0 - smoothstep(0.0, 0.03, gx)) + (1.0 - smoothstep(0.0, 0.03, gy));
+      float scan = 0.5 + 0.5 * sin(suv.y * 300.0 - t * 4.0);
+      float flicker = 0.88 + 0.12 * sin(t * 17.0);
+      col = mix(swRed, swWhite, scan * 0.2) * inten;
+      alpha = grid * 0.18 * scan * flicker;
+    } else if (u_genId == 72) {
+      // 14_tunel_hiperespacio
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float rings = abs(fract(r * (14.0 * dens) - t * 1.2) - 0.5);
+      float ring = 1.0 - smoothstep(0.0, 0.055, rings);
+      float spokes = pow(abs(sin(a * 20.0)), 12.0) * smoothstep(0.04, 0.3, r);
+      float vignette = smoothstep(0.72, 0.16, r);
+      col = mix(swDeep, swWhite, ring * 0.6) * inten;
+      alpha = (ring * 0.45 + spokes * 0.45) * vignette;
+    } else if (u_genId == 73) {
+      // 15_estructura_hexagonal
+      vec2 hp = sp * (18.0 * dens);
+      vec2 r = vec2(1.0, 1.732);
+      vec2 h = r * 0.5;
+      vec2 a = mod(hp, r) - h;
+      vec2 b = mod(hp - h, r) - h;
+      vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+      float edge = abs(hexDist(gv) - 0.47);
+      float line = 1.0 - smoothstep(0.0, 0.035, edge);
+      float h2 = hash21(floor(hp));
+      col = mix(swSteel, swRed, h2 * 0.55) * inten;
+      alpha = line * 0.35 + step(0.82, h2) * 0.15;
+    } else {
+      // 16_terminal_de_datos (74)
+      float cols = floor(max(6.0, 22.0 * dens));
+      float ix = floor(suv.x * cols);
+      float fx = fract(suv.x * cols);
+      float rows = floor(max(4.0, 12.0 * dens));
+      float iy = floor(suv.y * rows);
+      float fy = fract(suv.y * rows);
+      float h = hash21(vec2(ix, iy));
+      float block = step(0.18, fx) * step(fx, 0.78) * step(0.28, fy) * step(fy, 0.68) * step(0.55, h);
+      float scan = 0.5 + 0.5 * sin(suv.y * 260.0 + t * 3.0);
+      float a = block * 0.55 + (1.0 - smoothstep(0.0, 0.006, abs(fract(suv.y * 30.0) - 0.5))) * 0.08;
+      col = mix(swRed, swWhite, block * 0.3) * inten;
+      alpha = a * scan;
     }
   } else {
     // 40: background gradient layer
