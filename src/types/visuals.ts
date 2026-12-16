@@ -11,7 +11,8 @@ export type GeneratorCategory =
   | 'Fractales'
   | 'Audio y Ondas'
   | 'Atmósfera y Orgánico'
-  | 'Cámaras, Media y Custom';
+  | 'Cámaras, Media y Custom'
+  | 'ikasNOVA';
 
 export type GeneratorId =
   // Geometría y Líneas (12)
@@ -67,7 +68,18 @@ export type GeneratorId =
   | 'image'
   | 'video'
   | 'text'
-  | 'custom';
+  | 'custom'
+  // ikasNOVA (10)
+  | 'ikasPentagonos'
+  | 'ikasDiagonales'
+  | 'ikasOndasEmision'
+  | 'ikasCintaOnda'
+  | 'ikasEcualizador'
+  | 'ikasTecladoSintetizador'
+  | 'ikasDialSintonizador'
+  | 'ikasRejillaMicrofono'
+  | 'ikasSurcosVinilo'
+  | 'ikasRejillaFrecuencia';
 
 export type PostFxId =
   | 'shapeMask'

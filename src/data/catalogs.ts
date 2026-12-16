@@ -17,6 +17,7 @@ export const GENERATOR_CATEGORIES: GeneratorCategory[] = [
   'Audio y Ondas',
   'Atmósfera y Orgánico',
   'Cámaras, Media y Custom',
+  'ikasNOVA',
 ];
 
 const P = (
@@ -87,6 +88,18 @@ export const GENERATORS: GeneratorMeta[] = [
   { id: 'video', label: 'Vídeo (MP4 / WebM)', category: 'Cámaras, Media y Custom', gpu: 'GPU Bajo', description: 'Reproducción en bucle de clip de vídeo local.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'text', label: 'Texto / Título', category: 'Cámaras, Media y Custom', gpu: 'GPU Bajo', description: 'Tipografía rasterizada con Google Fonts o WOFF2.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'custom', label: 'Custom GLSL Shader', category: 'Cámaras, Media y Custom', gpu: 'GPU Medio', description: 'Editor de fragment shader GLSL en tiempo real.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.3) },
+
+  // 6. ikasNOVA (10)
+  { id: 'ikasPentagonos', label: 'Pentágonos Concéntricos', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Geometría pentagonal concéntrica con canal alfa limpio.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasDiagonales', label: 'Líneas Diagonales', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Trama de líneas diagonales con viñeteado suave y transparencia.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasOndasEmision', label: 'Ondas de Emisión', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Arcos concéntricos de transmisión en expansión ascendente.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasCintaOnda', label: 'Cinta de Onda', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Tres trazos sinusoidales de señal con modulación armónica.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasEcualizador', label: 'Ecualizador', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Barras espectrales de 48 bandas con picos iluminados.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasTecladoSintetizador', label: 'Teclado de Sintetizador', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Retícula gráfica de teclado sintetizador analógico.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasDialSintonizador', label: 'Dial de Sintonizador', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Escala radial de frecuencias con anillo central y aguja.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasRejillaMicrofono', label: 'Rejilla de Micrófono', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Cápsula ovalada con malla perforada de puntos.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasSurcosVinilo', label: 'Surcos de Vinilo', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Microsurcos concéntricos de disco de vinilo con borde limpio.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'ikasRejillaFrecuencia', label: 'Rejilla de Frecuencia', category: 'ikasNOVA', gpu: 'GPU Bajo', description: 'Osciloscopio cuadriculado con cuatro curvas de frecuencia.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
 ];
 
 export const GENERATOR_MAP: Record<GeneratorId, GeneratorMeta> = Object.fromEntries(

@@ -57,8 +57,8 @@ export function generateAllGeneratorPreviews(): Record<string, string> {
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 144;
+  canvas.width = 320;
+  canvas.height = 180;
 
   let compositor: WebGLCompositor | null = null;
   try {

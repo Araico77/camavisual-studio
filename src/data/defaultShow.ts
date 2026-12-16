@@ -41,7 +41,7 @@ export function createLayer(
     generator,
     visible: true,
     audioEnabled: true,
-    blendMode: 'normal',
+    blendMode: meta.category === 'ikasNOVA' ? 'screen' : 'normal',
     params: { ...meta.defaultParams },
     modulations: {},
     palette: [...LAYER_PALETTE_PRESETS[0]!.colors],

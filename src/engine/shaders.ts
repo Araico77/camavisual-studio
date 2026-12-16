@@ -50,6 +50,16 @@ export const GENERATOR_INDEX: Record<GeneratorId, number> = {
   video: 46,
   text: 47,
   custom: 48,
+  ikasPentagonos: 49,
+  ikasDiagonales: 50,
+  ikasOndasEmision: 51,
+  ikasCintaOnda: 52,
+  ikasEcualizador: 53,
+  ikasTecladoSintetizador: 54,
+  ikasDialSintonizador: 55,
+  ikasRejillaMicrofono: 56,
+  ikasSurcosVinilo: 57,
+  ikasRejillaFrecuencia: 58,
 };
 
 export const POST_FX_INDEX: Record<PostFxId, number> = {
@@ -212,6 +222,13 @@ vec2 transformUv(vec2 uv) {
   p *= rot(-u_rotation);
   p /= max(0.08, u_layerScale * u_contentScale);
   return p + 0.5;
+}
+
+float sdPentagon(vec2 q, float r) {
+  float a = atan(q.y, q.x);
+  float seg = 2.0 * PI / 5.0;
+  float d = cos(seg * 0.5) / cos(mod(a + seg * 0.5, seg) - seg * 0.5);
+  return length(q) - r * d;
 }
 
 void main() {
@@ -544,6 +561,133 @@ void main() {
     float contour = smoothstep(0.08, 0.015, abs(fract(h * 10.0) - 0.5));
     col = paletteColor(h) * (contour * 0.9 + h * 0.25) * inten;
     alpha = clamp(contour + 0.25, 0.0, 1.0);
+  } else if (u_genId >= 49 && u_genId <= 58) {
+    // ikasNOVA Red Signal WebGL layers (transparent alpha)
+    vec3 rsRed = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(1.0, 0.165, 0.102), u_colorShift), 0.0, 1.0)
+      : vec3(1.0, 0.165, 0.102);
+    vec3 rsDeep = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(0.659, 0.051, 0.071), u_colorShift), 0.0, 1.0)
+      : vec3(0.659, 0.051, 0.071);
+    vec2 iuv = (tuv - 0.5) / max(0.15, u_scale) + 0.5;
+    vec2 ip = (tuv - 0.5) * vec2(aspect, 1.0) / max(0.15, u_scale);
+
+    if (u_genId == 49) {
+      // 01_pentagonos_concentricos
+      float a = 0.0;
+      for (int i = 0; i < 6; i++) {
+        float r = 0.42 - float(i) * (0.06 / max(0.4, dens));
+        float d = abs(sdPentagon(ip, r));
+        a = max(a, 1.0 - smoothstep(0.0015, 0.006, d));
+      }
+      col = mix(rsDeep, rsRed, 0.78) * inten;
+      alpha = a * 0.95;
+    } else if (u_genId == 50) {
+      // 02_lineas_diagonales
+      float x = (iuv.x + iuv.y * 0.55) * (46.0 * dens);
+      float f = abs(fract(x) - 0.5);
+      float line = 1.0 - smoothstep(0.015, 0.055, f);
+      vec2 q = iuv - 0.5;
+      float vignette = smoothstep(0.78, 0.18, length(q));
+      col = mix(rsDeep, rsRed, 0.7) * inten;
+      alpha = line * vignette * 0.42;
+    } else if (u_genId == 51) {
+      // 03_ondas_de_emision
+      vec2 ep = (iuv - vec2(0.5, 0.14)) * vec2(aspect, 1.0);
+      float r = length(ep);
+      float rings = abs(sin(r * (84.0 * dens) - t * 0.35));
+      float line = 1.0 - smoothstep(0.025, 0.09, rings);
+      float mask = step(0.0, ep.y);
+      float fade = smoothstep(0.0, 0.08, r) * smoothstep(0.92, 0.3, r);
+      col = rsRed * inten;
+      alpha = line * mask * fade * 0.75;
+    } else if (u_genId == 52) {
+      // 04_cinta_de_onda
+      float a = 0.0;
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float y = 0.5 + (fi - 1.0) * 0.13
+          + (0.075 + bass * 0.035) * sin(iuv.x * (14.0 * dens) + t * 0.45 + fi)
+          + 0.022 * sin(iuv.x * 53.0 + fi * 1.7);
+        float d = abs(iuv.y - y);
+        float l = 1.0 - smoothstep(0.0015, 0.0065, d);
+        a = max(a, l * (0.95 - fi * 0.22));
+      }
+      col = rsRed * inten;
+      alpha = a;
+    } else if (u_genId == 53) {
+      // 05_ecualizador
+      float n = floor(max(8.0, 48.0 * dens));
+      float idx = floor(iuv.x * n);
+      float fx = fract(iuv.x * n);
+      float bar = step(0.18, fx) * step(fx, 0.82);
+      float h = 0.18 + (0.46 + bass * 0.22) * abs(sin(idx * 0.63 + t * 0.3)) * abs(cos(idx * 0.21));
+      float fill = step(iuv.y, h) * step(0.06, iuv.y);
+      float cap = 1.0 - smoothstep(0.0, 0.012, abs(iuv.y - h));
+      col = mix(rsDeep, rsRed, smoothstep(0.05, 0.55, iuv.y)) * inten;
+      alpha = (fill * 0.55 + cap * 0.85) * bar;
+    } else if (u_genId == 54) {
+      // 06_teclado_sintetizador
+      float n = floor(max(6.0, 14.0 * dens));
+      float fx = fract(iuv.x * n);
+      float key = step(0.06, fx) * step(fx, 0.94);
+      float white = key * step(0.16, iuv.y) * step(iuv.y, 0.84);
+      float blackMask = step(0.52, fract(iuv.x * n + 0.5));
+      float black = blackMask * step(0.48, iuv.y) * step(iuv.y, 0.84)
+        * step(0.52, fx) * step(fx, 0.86);
+      float edges = 1.0 - smoothstep(0.0, 0.012, min(abs(fx - 0.06), abs(fx - 0.94)));
+      col = mix(rsRed, rsDeep, black) * inten;
+      alpha = white * 0.12 + black * 0.55 + edges * key * 0.6;
+    } else if (u_genId == 55) {
+      // 07_dial_sintonizador
+      float r = length(ip);
+      float a = atan(ip.y, ip.x);
+      float tick = abs(sin(a * (30.0 * dens)));
+      float ticks = (1.0 - smoothstep(0.0, 0.12, tick)) * step(0.30, r) * step(r, 0.42);
+      float ring = 1.0 - smoothstep(0.001, 0.006, abs(r - 0.28));
+      float needleAngle = radians(-42.0) + sin(t * 0.4) * dist * 0.6;
+      vec2 dir = vec2(cos(needleAngle), sin(needleAngle));
+      float proj = dot(ip, dir);
+      float perp = abs(dot(ip, vec2(-dir.y, dir.x)));
+      float needle = step(0.0, proj) * step(proj, 0.31) * (1.0 - smoothstep(0.002, 0.008, perp));
+      col = rsRed * inten;
+      alpha = ticks * 0.55 + ring * 0.5 + needle * 0.95;
+    } else if (u_genId == 56) {
+      // 08_rejilla_de_microfono
+      vec2 cell = fract(iuv * vec2(28.0, 40.0) * dens) - 0.5;
+      float dotMask = 1.0 - smoothstep(0.06, 0.16, length(cell));
+      vec2 mp = iuv - 0.5;
+      float oval = length(mp * vec2(2.7, 1.3));
+      float inside = 1.0 - smoothstep(0.52, 0.55, oval);
+      float border = 1.0 - smoothstep(0.0, 0.008, abs(oval - 0.54));
+      col = mix(rsDeep, rsRed, dotMask) * inten;
+      alpha = dotMask * inside * 0.55 + border * 0.65;
+    } else if (u_genId == 57) {
+      // 09_surcos_de_vinilo
+      float r = length(ip);
+      float grooves = abs(sin(r * (210.0 * dens)));
+      float line = 1.0 - smoothstep(0.0, 0.16, grooves);
+      float mask = step(0.055, r) * step(r, 0.43);
+      float edge = 1.0 - smoothstep(0.0, 0.004, abs(r - 0.43));
+      col = mix(rsDeep, rsRed, line) * inten;
+      alpha = line * mask * 0.42 + edge * 0.7;
+    } else {
+      // 10_rejilla_de_frecuencia (58)
+      float gx = abs(fract(iuv.x * (24.0 * dens)) - 0.5);
+      float gy = abs(fract(iuv.y * (14.0 * dens)) - 0.5);
+      float grid = (1.0 - smoothstep(0.0, 0.03, gx)) + (1.0 - smoothstep(0.0, 0.03, gy));
+      float a = grid * 0.16;
+      for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float y = 0.5 + (fi - 1.5) * 0.09
+          + (0.035 + bass * 0.02) * sin(iuv.x * 11.0 + t * 0.35 + fi * 1.4)
+          + 0.012 * sin(iuv.x * 37.0 + fi);
+        float l = 1.0 - smoothstep(0.0015, 0.0055, abs(iuv.y - y));
+        a = max(a, l * (0.85 - fi * 0.1));
+      }
+      col = rsRed * inten;
+      alpha = a;
+    }
   } else {
     // 40: background gradient layer
     col = mix(u_colorA, u_colorB, clamp(tuv.y + sin(t * 0.3) * 0.15, 0.0, 1.0)) * inten;
