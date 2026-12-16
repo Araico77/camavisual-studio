@@ -7,6 +7,9 @@ import type {
 } from '../types/visuals';
 import { BLEND_MODES } from '../data/catalogs';
 import { evaluateModulation, hexToRgbNorm } from '../utils/formatters';
+import { computeWebGLInverseHomography, isIdentityQuad } from '../utils/homography';
+import { renderPolygonToCanvas } from './polygonRenderer';
+import { createDefaultObject3DConfig, renderObject3DToCanvas } from './mesh3dRenderer';
 import {
   BACKGROUND_FRAGMENT_SHADER,
   BLEND_FRAGMENT_SHADER,
@@ -408,6 +411,31 @@ export class WebGLCompositor {
         gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_layerScale'), layer.transform.layerScale);
         gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_contentScale'), layer.transform.contentScale);
         gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_rotation'), (layer.transform.rotation * Math.PI) / 180);
+        gl.uniform2f(
+          gl.getUniformLocation(this.genProgram, 'u_boxScale'),
+          layer.transform.width ?? 1,
+          layer.transform.height ?? 1,
+        );
+        gl.uniform2f(
+          gl.getUniformLocation(this.genProgram, 'u_skew'),
+          Math.tan(((layer.transform.skewX ?? 0) * Math.PI) / 180),
+          Math.tan(((layer.transform.skewY ?? 0) * Math.PI) / 180),
+        );
+        const useQuad = layer.transform.quad && !isIdentityQuad(layer.transform.quad);
+        gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_useQuad'), useQuad ? 1 : 0);
+        if (useQuad && layer.transform.quad) {
+          gl.uniformMatrix3fv(
+            gl.getUniformLocation(this.genProgram, 'u_invHomography'),
+            false,
+            computeWebGLInverseHomography(layer.transform.quad),
+          );
+        } else {
+          gl.uniformMatrix3fv(
+            gl.getUniformLocation(this.genProgram, 'u_invHomography'),
+            false,
+            new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+          );
+        }
         gl.uniform3f(
           gl.getUniformLocation(this.genProgram, 'u_perspective'),
           layer.perspective.tiltX,
@@ -425,6 +453,40 @@ export class WebGLCompositor {
           gl.activeTexture(gl.TEXTURE1);
           gl.bindTexture(gl.TEXTURE_2D, this.mediaTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textSource);
+          hasMedia = 1;
+        } else if (layer.generator === 'polygon' && layer.polygonConfig) {
+          const w2 = Math.max(256, Math.min(1280, width));
+          const h2 = Math.max(144, Math.min(720, height));
+          if (this.textCanvas.width !== w2 || this.textCanvas.height !== h2) {
+            this.textCanvas.width = w2;
+            this.textCanvas.height = h2;
+          }
+          renderPolygonToCanvas(
+            this.textCanvas,
+            layer.polygonConfig,
+            opts.timeSec * Math.max(0.05, speed),
+            audioOn ? opts.audio.beat * opts.audioReactivity : 0,
+          );
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, this.mediaTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.textCanvas);
+          hasMedia = 1;
+        } else if (layer.generator === 'object3d') {
+          const w2 = Math.max(256, Math.min(1280, width));
+          const h2 = Math.max(144, Math.min(720, height));
+          if (this.textCanvas.width !== w2 || this.textCanvas.height !== h2) {
+            this.textCanvas.width = w2;
+            this.textCanvas.height = h2;
+          }
+          renderObject3DToCanvas(
+            this.textCanvas,
+            layer.object3dConfig ?? createDefaultObject3DConfig(),
+            opts.timeSec * Math.max(0.05, speed),
+            audioOn ? opts.audio.beat * opts.audioReactivity : 0,
+          );
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, this.mediaTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.textCanvas);
           hasMedia = 1;
         } else if (
           layer.generator === 'image' ||

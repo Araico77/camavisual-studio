@@ -29,10 +29,12 @@ export interface WebGLCanvasProps {
   mediaResolver?: (layer: Layer) => TexImageSource | null;
   onShaderError?: (layerId: string, error: string | null) => void;
   onFps?: (fps: number) => void;
+  onFullscreenChange?: (isFullscreen: boolean) => void;
   paused?: boolean;
   fixedTimeSec?: number;
   label?: string;
   className?: string;
+  children?: React.ReactNode;
 }
 
 export function WebGLCanvas({
@@ -52,15 +54,18 @@ export function WebGLCanvas({
   mediaResolver,
   onShaderError,
   onFps,
+  onFullscreenChange,
   paused = false,
   fixedTimeSec,
   label = 'Lienzo WebGL de visuales',
   className = '',
+  children,
 }: WebGLCanvasProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const compositorRef = useRef<WebGLCompositor | null>(null);
   const [glError, setGlError] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const propsRef = useRef({
     sceneA,
@@ -74,6 +79,7 @@ export function WebGLCanvas({
     mediaResolver,
     onShaderError,
     onFps,
+    onFullscreenChange,
     paused,
     fixedTimeSec,
   });
@@ -89,6 +95,7 @@ export function WebGLCanvas({
     mediaResolver,
     onShaderError,
     onFps,
+    onFullscreenChange,
     paused,
     fixedTimeSec,
   };
@@ -172,10 +179,27 @@ export function WebGLCanvas({
       }
     };
 
+    const handleFullscreen = () => {
+      const fsEl = document.fullscreenElement;
+      const active = Boolean(fsEl && (fsEl === wrapper || fsEl.contains(wrapper)));
+      setIsFullscreen(active);
+      propsRef.current.onFullscreenChange?.(active);
+      // Recalculate drawing buffer immediately and after layout settles
+      resize();
+      window.requestAnimationFrame(resize);
+      window.setTimeout(resize, 120);
+    };
+
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(wrapper);
-    return () => ro.disconnect();
+    window.addEventListener('resize', resize);
+    document.addEventListener('fullscreenchange', handleFullscreen);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('fullscreenchange', handleFullscreen);
+    };
   }, [aspectRatio, resolutionScale]);
 
   const dims = getAspectDimensions(aspectRatio);
@@ -183,8 +207,21 @@ export function WebGLCanvas({
   return (
     <div
       ref={wrapperRef}
-      className={`relative w-full overflow-hidden rounded-[3px] bg-[#070707] border border-white/12 ${className}`}
-      style={{ aspectRatio: `${dims.w} / ${dims.h}` }}
+      className={`relative w-full bg-[#070707] ${
+        isFullscreen
+          ? 'max-h-screen max-w-screen border-0 rounded-none overflow-visible'
+          : 'rounded-[3px] border border-white/12 overflow-hidden'
+      } ${className}`}
+      style={{
+        aspectRatio: `${dims.w} / ${dims.h}`,
+        ...(isFullscreen
+          ? {
+              maxWidth: '100vw',
+              maxHeight: '100vh',
+              width: `min(100vw, calc(100vh * ${dims.w} / ${dims.h}))`,
+            }
+          : {}),
+      }}
     >
       {glError ? (
         <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 p-4 text-center text-xs text-[#FF4D4D]">
@@ -203,6 +240,7 @@ export function WebGLCanvas({
           className="block h-full w-full"
         />
       )}
+      {children}
     </div>
   );
 }

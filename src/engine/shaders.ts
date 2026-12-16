@@ -96,6 +96,7 @@ export const GENERATOR_INDEX: Record<GeneratorId, number> = {
   swAlarmaEstroboscopica: 92,
   swCanonIonico: 93,
   swTunelWarp: 94,
+  object3d: 95,
 };
 
 export const POST_FX_INDEX: Record<PostFxId, number> = {
@@ -190,6 +191,10 @@ uniform vec2 u_offset;
 uniform float u_layerScale;
 uniform float u_contentScale;
 uniform float u_rotation;
+uniform vec2 u_boxScale;
+uniform vec2 u_skew;
+uniform int u_useQuad;
+uniform mat3 u_invHomography;
 uniform vec3 u_perspective; // x=tiltX, y=tiltY, z=depth
 uniform sampler2D u_audioTex;
 uniform sampler2D u_mediaTex;
@@ -249,6 +254,13 @@ vec3 paletteColor(float t) {
 }
 
 vec2 transformUv(vec2 uv) {
+  if (u_useQuad == 1) {
+    vec3 h = u_invHomography * vec3(uv, 1.0);
+    if (abs(h.z) < 0.0001) return vec2(-10.0);
+    vec2 quv = h.xy / h.z;
+    quv = (quv - 0.5) / max(0.08, u_contentScale) + 0.5;
+    return quv;
+  }
   vec2 p = uv - 0.5 - u_offset * 0.5;
   // Perspective warp
   float px = u_perspective.x * 0.012;
@@ -256,7 +268,8 @@ vec2 transformUv(vec2 uv) {
   float denom = max(0.35, 1.0 + p.x * px + p.y * py);
   p /= denom;
   p *= rot(-u_rotation);
-  p /= max(0.08, u_layerScale * u_contentScale);
+  p = vec2(p.x - p.y * u_skew.x, p.y - p.x * u_skew.y);
+  p /= max(vec2(0.08), u_boxScale * u_layerScale * u_contentScale);
   return p + 0.5;
 }
 
@@ -278,6 +291,10 @@ float swOutline(float d, float w) {
 
 void main() {
   vec2 tuv = transformUv(v_uv);
+  if (u_useQuad == 1 && (tuv.x < 0.0 || tuv.x > 1.0 || tuv.y < 0.0 || tuv.y > 1.0)) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
   float aspect = u_resolution.x / max(u_resolution.y, 1.0);
   vec2 p = (tuv - 0.5) * 2.0;
   p.x *= aspect;
@@ -292,8 +309,8 @@ void main() {
   float dist = u_distortion;
   float inten = max(0.05, u_intensity);
 
-  // Media-backed layers (41..47)
-  if (u_genId >= 41 && u_genId <= 47) {
+  // Media-backed layers (41..47), 3D Object (95), and Advanced Polygon (6 with mediaTex)
+  if ((u_genId >= 41 && u_genId <= 47) || u_genId == 95 || (u_genId == 6 && u_hasMedia == 1)) {
     if (u_genId == 44) {
       // adjustment layer passes transparent base (FX runs over composite)
       gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);

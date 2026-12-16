@@ -11,6 +11,8 @@ import type {
   TransitionType,
 } from '../types/visuals';
 import { DEFAULT_CUSTOM_GLSL, GENERATOR_MAP, GENERATORS, LAYER_PALETTE_PRESETS, POST_FX_LIST, SCENE_TRANSITIONS, SONG_MASTER_PALETTES } from './catalogs';
+import { createDefaultPolygonConfig } from '../engine/polygonRenderer';
+import { createDefaultObject3DConfig } from '../engine/mesh3dRenderer';
 
 let idCounter = 1;
 export function createId(prefix: string): string {
@@ -75,6 +77,8 @@ export function createLayer(
           },
         }
       : {}),
+    ...(generator === 'polygon' ? { polygonConfig: createDefaultPolygonConfig() } : {}),
+    ...(generator === 'object3d' ? { object3dConfig: createDefaultObject3DConfig() } : {}),
     ...(generator === 'custom' ? { customGlsl: DEFAULT_CUSTOM_GLSL } : {}),
     ...overrides,
   };

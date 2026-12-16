@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AudioMetrics,
   HandMetrics,
+  Layer,
   ResolutionScale,
   Show,
   TransitionType,
@@ -9,9 +10,13 @@ import type {
 import { createDefaultShow } from '../data/defaultShow';
 import { loadShowFromLocal } from '../services/storage';
 import { StageSyncBus } from '../services/stageSync';
+import { MediaSourceManager } from '../services/mediaSources';
 import { WebGLCanvas } from '../components/WebGLCanvas';
 
 export function StageOutputPage() {
+  const stageRootRef = useRef<HTMLElement | null>(null);
+  const mediaManagerRef = useRef<MediaSourceManager | null>(null);
+
   const [show, setShow] = useState<Show>(() => loadShowFromLocal());
   const [liveSceneId, setLiveSceneId] = useState<string>(() => show.activeSceneId);
   const [prevSceneId, setPrevSceneId] = useState<string | null>(null);
@@ -39,6 +44,9 @@ export function StageOutputPage() {
   const midiRef = useRef<Record<number, number>>({});
 
   useEffect(() => {
+    const media = new MediaSourceManager();
+    mediaManagerRef.current = media;
+
     const bus = new StageSyncBus((msg) => {
       if (msg.type === 'STATE_SYNC' && msg.show) {
         setShow(msg.show);
@@ -55,6 +63,8 @@ export function StageOutputPage() {
         audioRef.current.beat = msg.audio.beat;
         if (msg.hand) handRef.current = msg.hand;
         if (msg.midi) midiRef.current = msg.midi;
+      } else if (msg.type === 'MEDIA_FRAME' && msg.mediaKey && msg.mediaFrame) {
+        media.setRemoteFrame(msg.mediaKey, msg.mediaFrame);
       } else if (msg.type === 'PING') {
         bus.post({ type: 'PONG', timestamp: Date.now() });
       }
@@ -62,10 +72,44 @@ export function StageOutputPage() {
 
     bus.post({ type: 'STAGE_READY', timestamp: Date.now() });
 
+    const onFullscreenChange = () => {
+      media.ensureVideosPlaying();
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if ((ev.key === 'f' || ev.key === 'F') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        ev.preventDefault();
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => {});
+        } else if (stageRootRef.current) {
+          void stageRootRef.current.requestFullscreen().catch(() => {});
+        }
+      }
+    };
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    window.addEventListener('keydown', onKeyDown);
+
     return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      window.removeEventListener('keydown', onKeyDown);
       bus.dispose();
+      media.dispose();
+      mediaManagerRef.current = null;
     };
   }, []);
+
+  const mediaResolver = useCallback(
+    (layer: Layer) => mediaManagerRef.current?.resolveLayerMedia(layer) ?? null,
+    [],
+  );
+
+  const handleDoubleClick = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    } else if (stageRootRef.current) {
+      void stageRootRef.current.requestFullscreen().catch(() => {});
+    }
+  };
 
   const fallback = createDefaultShow().scenes[0]!;
   const liveScene = show.scenes.find((s) => s.id === liveSceneId) ?? show.scenes[0] ?? fallback;
@@ -73,8 +117,10 @@ export function StageOutputPage() {
 
   return (
     <main
+      ref={stageRootRef}
+      onDoubleClick={handleDoubleClick}
       aria-label="Salida de Escenario Wow! Studio"
-      className="relative flex h-screen w-screen items-center justify-center overflow-hidden bg-black"
+      className="relative flex h-screen w-screen items-center justify-center bg-black"
     >
       <div className="flex h-full w-full items-center justify-center p-0">
         <WebGLCanvas
@@ -91,6 +137,8 @@ export function StageOutputPage() {
           audioRef={audioRef}
           handRef={handRef}
           midiRef={midiRef}
+          mediaResolver={mediaResolver}
+          onFullscreenChange={() => mediaManagerRef.current?.ensureVideosPlaying()}
           label="Stage Output WebGL"
           className="max-h-screen max-w-screen border-0 rounded-none"
         />

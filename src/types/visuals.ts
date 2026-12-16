@@ -24,6 +24,7 @@ export type GeneratorId =
   | 'bricks3d'
   | 'radialBeams'
   | 'polygon'
+  | 'object3d'
   | 'glowGrid'
   | 'laserGrid'
   | 'cyberRings'
@@ -195,12 +196,91 @@ export interface ModulationConfig {
   midiCC?: number; // 0..127
 }
 
+export interface QuadPoint {
+  x: number; // normalized [0..1] across canvas width
+  y: number; // normalized [0..1] across canvas height (0 = top, 1 = bottom)
+}
+
+export type QuadCorners = [QuadPoint, QuadPoint, QuadPoint, QuadPoint]; // TL, TR, BR, BL
+
 export interface LayerTransform {
   x: number; // -1..1
   y: number; // -1..1
   layerScale: number; // 0.1..3
   contentScale: number; // 0.1..3
   rotation: number; // -180..180 deg
+  width?: number; // normalized 0.1..3 (default 1)
+  height?: number; // normalized 0.1..3 (default 1)
+  skewX?: number; // -60..60 deg
+  skewY?: number; // -60..60 deg
+  lockAspect?: boolean;
+  showMeshGrid?: boolean;
+  quad?: QuadCorners; // Free 4-corner homography deformation
+}
+
+export type PolygonMotionMode = 'static' | 'oscillate' | 'orbit' | 'drift' | 'path';
+
+export interface PolygonConfig {
+  sides: number; // 3..64
+  radius: number; // 0.08..0.95
+  fillColor: string;
+  strokeColor: string;
+  strokeWidth: number; // 0..32
+  opacity: number; // 0..1
+  rotation: number; // deg
+  rotationSpeed: number; // deg/s (0..180)
+  rotationDir: 1 | -1;
+  motion: PolygonMotionMode;
+  amplitude: number; // 0..0.45
+  frequency: number; // 0.1..5
+  seed: number;
+}
+
+export type Object3DShape =
+  | 'cube'
+  | 'sphere'
+  | 'torus'
+  | 'octahedron'
+  | 'icosahedron'
+  | 'pyramid'
+  | 'cylinder';
+
+export type Object3DViewMode =
+  | 'solid'
+  | 'solidEdges'
+  | 'wireframe'
+  | 'hardEdges'
+  | 'translucentWire'
+  | 'xray';
+
+export interface Object3DConfig {
+  shape: Object3DShape;
+  viewMode: Object3DViewMode;
+  meshColor: string;
+  faceColor: string;
+  edgeThickness: number; // 0.5..6
+  meshOpacity: number; // 0..1
+  faceOpacity: number; // 0..1
+  showFaces: boolean;
+  showVertices: boolean;
+  edgeAngleThreshold: number; // 1..89 deg
+  subdivisions: number; // 1..5
+  rotSpeedX: number; // -3..3
+  rotSpeedY: number; // -3..3
+  rotSpeedZ: number; // -3..3
+}
+
+export type ExternalCameraStatus = 'idle' | 'requesting' | 'active' | 'disconnected' | 'error';
+
+export interface ExternalCameraConfig {
+  id: string;
+  name: string;
+  deviceId: string;
+  deviceLabel?: string;
+  status: ExternalCameraStatus;
+  errorMessage?: string;
+  activeInPublic?: boolean;
+  createdAt: number;
 }
 
 export interface LayerPerspective {
@@ -254,11 +334,16 @@ export interface Layer {
   perspective: LayerPerspective;
   fx: PostFxInstance[];
   textConfig?: TextLayerConfig;
+  polygonConfig?: PolygonConfig;
+  object3dConfig?: Object3DConfig;
   customGlsl?: string;
   mediaUrl?: string;
   videoUrl?: string;
   mediaName?: string;
   audiencePeerId?: string;
+  cameraId?: string;
+  locked?: boolean;
+  groupId?: string;
 }
 
 export interface SceneBackground {
@@ -444,7 +529,7 @@ export interface PostFxMeta {
 }
 
 export interface StageSyncMessage {
-  type: 'STATE_SYNC' | 'AUDIO_TICK' | 'PING' | 'PONG' | 'STAGE_READY';
+  type: 'STATE_SYNC' | 'AUDIO_TICK' | 'PING' | 'PONG' | 'STAGE_READY' | 'MEDIA_FRAME';
   show?: Show;
   liveSceneId?: string;
   prevSceneId?: string | null;
@@ -460,5 +545,7 @@ export interface StageSyncMessage {
   };
   hand?: HandMetrics;
   midi?: Record<number, number>;
+  mediaKey?: string;
+  mediaFrame?: ImageBitmap | string;
   timestamp: number;
 }

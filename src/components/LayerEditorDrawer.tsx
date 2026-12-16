@@ -1,12 +1,31 @@
 import { useRef, useState } from 'react';
-import { Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  Copy,
+  Grid3x3,
+  Lock,
+  Maximize,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Unlock,
+  Upload,
+  X,
+} from 'lucide-react';
 import type {
+  BlendMode,
   Layer,
   ModulationConfig,
   ModulationSource,
   PostFxId,
 } from '../types/visuals';
 import {
+  BLEND_MODES,
   GENERATOR_MAP,
   LAYER_PALETTE_PRESETS,
   MODULATION_SOURCES,
@@ -16,6 +35,9 @@ import {
 } from '../data/catalogs';
 import { createPostFx } from '../data/defaultShow';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { getDefaultQuad } from '../utils/homography';
+import { PolygonInspectorSection } from './inspector/PolygonInspectorSection';
+import { Object3DInspectorSection } from './inspector/Object3DInspectorSection';
 
 interface LayerEditorDrawerProps {
   layer: Layer | null;
@@ -24,6 +46,8 @@ interface LayerEditorDrawerProps {
   onStartMidiLearn: (paramKey: string) => void;
   onCancelMidiLearn: () => void;
   onUpdateLayer: (patch: Partial<Layer>) => void;
+  onDuplicateLayer?: (layerId: string) => void;
+  onDeleteLayer?: (layerId: string) => void;
   onClose: () => void;
 }
 
@@ -51,6 +75,8 @@ export function LayerEditorDrawer({
   onStartMidiLearn,
   onCancelMidiLearn,
   onUpdateLayer,
+  onDuplicateLayer,
+  onDeleteLayer,
   onClose,
 }: LayerEditorDrawerProps) {
   const [tab, setTab] = useState<DrawerTab>('params');
@@ -142,14 +168,54 @@ export function LayerEditorDrawer({
             </h2>
             <p className="text-[11px] text-[#A9A5A0]">{genMeta?.label ?? layer.generator}</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar editor de capa"
-            className="ds-btn-secondary rounded-[3px] p-1.5"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onUpdateLayer({ locked: !layer.locked })}
+              aria-label={layer.locked ? 'Desbloquear capa' : 'Bloquear capa'}
+              title={layer.locked ? 'Desbloquear capa' : 'Bloquear capa'}
+              className={`rounded-[3px] border p-1.5 ${
+                layer.locked
+                  ? 'border-[#FFB020] bg-[#261409] text-[#FFB020]'
+                  : 'ds-btn-secondary'
+              }`}
+            >
+              {layer.locked ? <Lock className="h-3.5 w-3.5" aria-hidden="true" /> : <Unlock className="h-3.5 w-3.5" aria-hidden="true" />}
+            </button>
+            {onDuplicateLayer && (
+              <button
+                type="button"
+                onClick={() => onDuplicateLayer(layer.id)}
+                aria-label="Duplicar capa"
+                title="Duplicar capa (Ctrl+D)"
+                className="ds-btn-secondary rounded-[3px] p-1.5"
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+            {onDeleteLayer && (
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteLayer(layer.id);
+                  onClose();
+                }}
+                aria-label="Eliminar capa"
+                title="Eliminar capa (Supr)"
+                className="ds-btn-secondary rounded-[3px] p-1.5 hover:border-[#FF4D4D] hover:text-[#FF4D4D]"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar editor de capa"
+              className="ds-btn-secondary rounded-[3px] p-1.5"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Name + Tabs */}
@@ -200,6 +266,21 @@ export function LayerEditorDrawer({
         <div className="cv-scroll flex-1 space-y-4 overflow-y-auto p-4">
           {tab === 'params' && (
             <>
+              {layer.generator === 'polygon' && (
+                <PolygonInspectorSection
+                  config={layer.polygonConfig}
+                  onChange={(nextCfg) => onUpdateLayer({ polygonConfig: nextCfg })}
+                  onDuplicate={() => onDuplicateLayer?.(layer.id)}
+                />
+              )}
+
+              {layer.generator === 'object3d' && (
+                <Object3DInspectorSection
+                  config={layer.object3dConfig}
+                  onChange={(nextCfg) => onUpdateLayer({ object3dConfig: nextCfg })}
+                />
+              )}
+
               {(layer.generator === 'image' || layer.generator === 'video') && (
                 <section className="rounded-[4px] border border-white/12 bg-[#151517] p-3 space-y-2">
                   <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F1EC]">
@@ -603,57 +684,308 @@ export function LayerEditorDrawer({
 
           {tab === 'transform' && (
             <section className="space-y-3 rounded-[4px] border border-white/12 bg-[#151517] p-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F1EC]">
-                  Transformación Espacial
+                  Transformación Libre y Numérica
                 </h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateLayer({
-                      transform: { x: 0, y: 0, layerScale: 1, contentScale: 1, rotation: 0 },
-                    })
-                  }
-                  className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2 py-1 text-[11px] font-bold uppercase"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>Reset</span>
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateLayer({
+                        transform: {
+                          ...layer.transform,
+                          x: 0,
+                          y: 0,
+                          quad: undefined,
+                        },
+                      })
+                    }
+                    className="ds-btn-secondary rounded-[3px] px-2 py-1 text-[10px] font-bold uppercase"
+                  >
+                    Centrar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateLayer({
+                        transform: {
+                          ...layer.transform,
+                          x: 0,
+                          y: 0,
+                          width: 1,
+                          height: 1,
+                          layerScale: 1,
+                          rotation: 0,
+                          skewX: 0,
+                          skewY: 0,
+                          quad: getDefaultQuad(),
+                        },
+                      })
+                    }
+                    title="Ajustar a pantalla"
+                    className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2 py-1 text-[10px] font-bold uppercase"
+                  >
+                    <Maximize className="h-3 w-3" aria-hidden="true" />
+                    <span>Ajustar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateLayer({
+                        transform: {
+                          x: 0,
+                          y: 0,
+                          layerScale: 1,
+                          contentScale: 1,
+                          rotation: 0,
+                          width: 1,
+                          height: 1,
+                          skewX: 0,
+                          skewY: 0,
+                          lockAspect: false,
+                          showMeshGrid: false,
+                          quad: undefined,
+                        },
+                        perspective: { ...layer.perspective, tiltX: 0, tiltY: 0, depth: 0 },
+                      })
+                    }
+                    className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2 py-1 text-[10px] font-bold uppercase"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    <span>Reset</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Lock Aspect & Mesh Grid toggles */}
+              <div className="flex flex-wrap items-center gap-3 rounded-[3px] border border-white/10 bg-[#0D0D0F] px-2.5 py-2 text-[11px] text-[#F4F1EC]">
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(layer.transform.lockAspect)}
+                    onChange={(ev) =>
+                      onUpdateLayer({
+                        transform: { ...layer.transform, lockAspect: ev.target.checked },
+                      })
+                    }
+                    className="accent-[#FF2A1A]"
+                  />
+                  <span>Bloquear proporción</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(layer.transform.showMeshGrid)}
+                    onChange={(ev) =>
+                      onUpdateLayer({
+                        transform: { ...layer.transform, showMeshGrid: ev.target.checked },
+                      })
+                    }
+                    className="accent-[#FF2A1A]"
+                  />
+                  <Grid3x3 className="h-3 w-3 text-[#FF2A1A]" aria-hidden="true" />
+                  <span>Divisiones de malla</span>
+                </label>
+              </div>
+
+              {/* Alignment Quick Actions */}
+              <div className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A9A5A0]">
+                  Alinear respecto al lienzo
+                </span>
+                <div className="grid grid-cols-6 gap-1">
+                  {(
+                    [
+                      ['Izquierda', AlignStartHorizontal, { x: -(1 - (layer.transform.width ?? 1) * layer.transform.layerScale), quad: undefined }],
+                      ['Centro H', AlignCenterHorizontal, { x: 0, quad: undefined }],
+                      ['Derecha', AlignEndHorizontal, { x: 1 - (layer.transform.width ?? 1) * layer.transform.layerScale, quad: undefined }],
+                      ['Arriba', AlignStartVertical, { y: 1 - (layer.transform.height ?? 1) * layer.transform.layerScale, quad: undefined }],
+                      ['Centro V', AlignCenterVertical, { y: 0, quad: undefined }],
+                      ['Abajo', AlignEndVertical, { y: -(1 - (layer.transform.height ?? 1) * layer.transform.layerScale), quad: undefined }],
+                    ] as const
+                  ).map(([title, Icon, patch]) => (
+                    <button
+                      key={title}
+                      type="button"
+                      title={title}
+                      aria-label={`Alinear ${title}`}
+                      onClick={() =>
+                        onUpdateLayer({
+                          transform: { ...layer.transform, ...patch },
+                        })
+                      }
+                      className="ds-btn-secondary flex items-center justify-center rounded-[3px] py-1.5"
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Numeric Inputs: X, Y, Width, Height, Rotation, Skew X/Y */}
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-1">
+                  <span className="text-[10px] uppercase tracking-[0.1em] text-[#A9A5A0]">Pos X</span>
+                  <input
+                    type="number"
+                    step={0.02}
+                    min={-1.5}
+                    max={1.5}
+                    value={Number(layer.transform.x.toFixed(2))}
+                    onChange={(ev) =>
+                      onUpdateLayer({
+                        transform: { ...layer.transform, x: Number(ev.target.value) || 0, quad: undefined },
+                      })
+                    }
+                    className="w-full rounded-[3px] border border-white/12 bg-[#070707] px-2 py-1 ds-tabular text-xs text-[#F4F1EC]"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] uppercase tracking-[0.1em] text-[#A9A5A0]">Pos Y</span>
+                  <input
+                    type="number"
+                    step={0.02}
+                    min={-1.5}
+                    max={1.5}
+                    value={Number(layer.transform.y.toFixed(2))}
+                    onChange={(ev) =>
+                      onUpdateLayer({
+                        transform: { ...layer.transform, y: Number(ev.target.value) || 0, quad: undefined },
+                      })
+                    }
+                    className="w-full rounded-[3px] border border-white/12 bg-[#070707] px-2 py-1 ds-tabular text-xs text-[#F4F1EC]"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] uppercase tracking-[0.1em] text-[#A9A5A0]">Ancho (%)</span>
+                  <input
+                    type="number"
+                    step={5}
+                    min={10}
+                    max={300}
+                    value={Math.round((layer.transform.width ?? 1) * 100)}
+                    onChange={(ev) => {
+                      const nextW = Math.max(0.1, Math.min(3, (Number(ev.target.value) || 100) / 100));
+                      onUpdateLayer({
+                        transform: {
+                          ...layer.transform,
+                          width: nextW,
+                          ...(layer.transform.lockAspect ? { height: nextW } : {}),
+                          quad: undefined,
+                        },
+                      });
+                    }}
+                    className="w-full rounded-[3px] border border-white/12 bg-[#070707] px-2 py-1 ds-tabular text-xs text-[#F4F1EC]"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] uppercase tracking-[0.1em] text-[#A9A5A0]">Alto (%)</span>
+                  <input
+                    type="number"
+                    step={5}
+                    min={10}
+                    max={300}
+                    value={Math.round((layer.transform.height ?? 1) * 100)}
+                    onChange={(ev) => {
+                      const nextH = Math.max(0.1, Math.min(3, (Number(ev.target.value) || 100) / 100));
+                      onUpdateLayer({
+                        transform: {
+                          ...layer.transform,
+                          height: nextH,
+                          ...(layer.transform.lockAspect ? { width: nextH } : {}),
+                          quad: undefined,
+                        },
+                      });
+                    }}
+                    className="w-full rounded-[3px] border border-white/12 bg-[#070707] px-2 py-1 ds-tabular text-xs text-[#F4F1EC]"
+                  />
+                </label>
               </div>
 
               {(
                 [
-                  ['x', 'Pos X', -1, 1, 0.01],
-                  ['y', 'Pos Y', -1, 1, 0.01],
                   ['layerScale', 'Escala Capa', 0.1, 3, 0.01],
                   ['contentScale', 'Escala Contenido', 0.1, 3, 0.01],
-                  ['rotation', 'Rotation (°)', -180, 180, 1],
+                  ['rotation', 'Rotación (°)', -180, 180, 1],
+                  ['skewX', 'Skew X (°)', -60, 60, 1],
+                  ['skewY', 'Skew Y (°)', -60, 60, 1],
                 ] as const
-              ).map(([key, label, min, max, step]) => (
-                <label key={key} className="block space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#A9A5A0]">{label}</span>
-                    <span className="ds-tabular text-[#F4F1EC]">
-                      {key === 'rotation'
-                        ? `${layer.transform[key]}°`
-                        : layer.transform[key].toFixed(2)}
-                    </span>
-                  </div>
+              ).map(([key, label, min, max, step]) => {
+                const rawVal =
+                  key === 'skewX'
+                    ? (layer.transform.skewX ?? 0)
+                    : key === 'skewY'
+                      ? (layer.transform.skewY ?? 0)
+                      : layer.transform[key];
+                return (
+                  <label key={key} className="block space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-[#A9A5A0]">{label}</span>
+                      <span className="ds-tabular text-[#F4F1EC]">
+                        {key === 'rotation' || key === 'skewX' || key === 'skewY'
+                          ? `${rawVal}°`
+                          : rawVal.toFixed(2)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={rawVal}
+                      onChange={(ev) =>
+                        onUpdateLayer({
+                          transform: {
+                            ...layer.transform,
+                            [key]: Number(ev.target.value),
+                            quad: key === 'contentScale' ? layer.transform.quad : undefined,
+                          },
+                        })
+                      }
+                      className="cv-slider w-full"
+                    />
+                  </label>
+                );
+              })}
+
+              {/* Blend Mode & Perspective shortcuts */}
+              <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-2">
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#A9A5A0]">
+                    Modo de fusión
+                  </span>
+                  <select
+                    value={layer.blendMode}
+                    onChange={(ev) => onUpdateLayer({ blendMode: ev.target.value as BlendMode })}
+                    className="w-full rounded-[3px] border border-white/12 bg-[#070707] px-2 py-1 text-xs text-[#F4F1EC]"
+                  >
+                    {BLEND_MODES.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#A9A5A0]">
+                    Perspectiva Tilt X ({layer.perspective.tiltX}°)
+                  </span>
                   <input
                     type="range"
-                    min={min}
-                    max={max}
-                    step={step}
-                    value={layer.transform[key]}
+                    min={-45}
+                    max={45}
+                    step={1}
+                    value={layer.perspective.tiltX}
                     onChange={(ev) =>
                       onUpdateLayer({
-                        transform: { ...layer.transform, [key]: Number(ev.target.value) },
+                        perspective: { ...layer.perspective, tiltX: Number(ev.target.value) },
                       })
                     }
-                    className="cv-slider w-full"
+                    className="cv-slider mt-2 w-full"
                   />
                 </label>
-              ))}
+              </div>
             </section>
           )}
 

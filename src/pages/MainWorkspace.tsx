@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Layers, ListMusic } from 'lucide-react';
+import {
+  ArrowRight,
+  Grid3x3,
+  Layers,
+  ListMusic,
+  Magnet,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+} from 'lucide-react';
 import type {
   AspectRatio,
   AudiencePeer,
   AudioMetrics,
   BlendMode,
   ExportSettings,
+  ExternalCameraConfig,
   GeneratorId,
   GestureConfig,
   HandMetrics,
   Layer,
+  LayerTransform,
   MediaBlobRecord,
   PostFxId,
   ResolutionScale,
@@ -33,6 +44,7 @@ import {
   deleteSong,
   loadActiveSongId,
   loadAllSongs,
+  loadExternalCameras,
   loadFavoriteLayers,
   loadMediaBlobsForSong,
   loadShowFromLocal,
@@ -40,6 +52,7 @@ import {
   loadWorkspaceMode,
   requestPersistentStorage,
   saveActiveSongId,
+  saveExternalCameras,
   saveFavoriteLayers,
   saveMediaBlob,
   saveShowToLocal,
@@ -49,7 +62,7 @@ import {
 } from '../services/storage';
 import { AudioEngine } from '../services/audioEngine';
 import { MidiEngine } from '../services/midiEngine';
-import { MediaSourceManager } from '../services/mediaSources';
+import { MediaSourceManager, type VideoInputDeviceInfo } from '../services/mediaSources';
 import { StageSyncBus } from '../services/stageSync';
 import { GestureEngine } from '../services/gestureEngine';
 import { AudienceHostSession } from '../services/audienceRtc';
@@ -72,6 +85,7 @@ import { LiveSidebar } from '../components/LiveSidebar';
 import { LayerStack } from '../components/LayerStack';
 import { LayerEditorDrawer } from '../components/LayerEditorDrawer';
 import { WebGLCanvas } from '../components/WebGLCanvas';
+import { TransformOverlay } from '../components/TransformOverlay';
 import { StudioWorkspace } from '../components/StudioWorkspace';
 import { AddLayerModal } from '../components/modals/AddLayerModal';
 import { SetlistModal } from '../components/modals/SetlistModal';
@@ -140,10 +154,26 @@ export function MainWorkspace() {
   const [autoLive, setAutoLive] = useState<boolean>(false);
   const [autoPlay, setAutoPlay] = useState<boolean>(false);
 
-  // Layer selection & Editor Drawer
+  // Layer selection, Multi-select, Clipboard, Editor Drawer & Pro Tools
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
+  const [clipboardLayer, setClipboardLayer] = useState<Layer | null>(null);
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
   const [shaderErrors, setShaderErrors] = useState<Record<string, string | null>>({});
+  const [showPreviewGrid, setShowPreviewGrid] = useState<boolean>(false);
+  const [snapEnabled, setSnapEnabled] = useState<boolean>(true);
+  const [spacePanning, setSpacePanning] = useState<boolean>(false);
+
+  // Fullscreen Stage container ref & state (Block 1)
+  const stageMonitorRootRef = useRef<HTMLDivElement | null>(null);
+  const [stageFullscreen, setStageFullscreen] = useState<boolean>(false);
+  const stagePopupConnectedRef = useRef<boolean>(false);
+
+  // External Multi-Camera Manager state (Block 2)
+  const [externalCameras, setExternalCameras] = useState<ExternalCameraConfig[]>(() =>
+    loadExternalCameras(),
+  );
+  const [availableVideoDevices, setAvailableVideoDevices] = useState<VideoInputDeviceInfo[]>([]);
 
   // Studio Playback
   const [studioPlayhead, setStudioPlayhead] = useState<number>(0);
@@ -306,6 +336,7 @@ export function MainWorkspace() {
     const audienceHost = new AudienceHostSession((peers) => setAudiencePeers(peers));
     const stageBus = new StageSyncBus((msg) => {
       if (msg.type === 'STAGE_READY' || msg.type === 'PONG') {
+        stagePopupConnectedRef.current = true;
         stageBus.post({
           type: 'STATE_SYNC',
           show: showRef.current,
@@ -407,6 +438,30 @@ export function MainWorkspace() {
           midi: midiCCRef.current,
           timestamp: now,
         });
+
+        // Bridge live video/screen/camera frames to Stage Output popup (?stage=1)
+        if (stagePopupConnectedRef.current && mediaManagerRef.current && stageBusRef.current) {
+          const live = showRef.current.scenes.find((s) => s.id === liveSceneIdRef.current);
+          if (live && typeof createImageBitmap === 'function') {
+            for (const layer of live.layers) {
+              if (!layer.visible) continue;
+              const mKey = mediaManagerRef.current.getMediaKeyForLayer(layer);
+              if (!mKey) continue;
+              const src = mediaManagerRef.current.resolveLayerMedia(layer);
+              if (!src) continue;
+              void createImageBitmap(src)
+                .then((bmp) => {
+                  stageBusRef.current?.post({
+                    type: 'MEDIA_FRAME',
+                    mediaKey: mKey,
+                    mediaFrame: bmp,
+                    timestamp: Date.now(),
+                  });
+                })
+                .catch(() => {});
+            }
+          }
+        }
       }
 
       raf = window.requestAnimationFrame(tick);
@@ -544,12 +599,176 @@ export function MainWorkspace() {
     announce('Clip dividido en el cabezal');
   }, [selectedClipId, studioPlayhead, announce]);
 
-  // Global Keyboard Shortcuts
+  // Persist external camera metadata (without streams)
+  useEffect(() => {
+    saveExternalCameras(externalCameras);
+  }, [externalCameras]);
+
+  // Listen to fullscreenchange on Stage monitor root container (Block 1)
+  useEffect(() => {
+    const onFsChange = () => {
+      const fsEl = document.fullscreenElement;
+      const isStageFs = Boolean(fsEl && fsEl === stageMonitorRootRef.current);
+      setStageFullscreen(isStageFs);
+      mediaManagerRef.current?.ensureVideosPlaying();
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleStageMonitorFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (stageMonitorRootRef.current) {
+        await stageMonitorRootRef.current.requestFullscreen();
+      }
+      mediaManagerRef.current?.ensureVideosPlaying();
+    } catch {
+      announce('El navegador bloqueó el modo pantalla completa');
+    }
+  }, [announce]);
+
+  // Pause non-visible external camera streams for 60 FPS performance (Block 7)
+  useEffect(() => {
+    const media = mediaManagerRef.current;
+    if (!media) return;
+    const activeCamIds = new Set<string>();
+    const ed = show.scenes.find((s) => s.id === editingSceneId);
+    const lv = show.scenes.find((s) => s.id === liveSceneId);
+    for (const sc of [ed, lv]) {
+      if (!sc) continue;
+      for (const l of sc.layers) {
+        if (l.visible && l.cameraId) activeCamIds.add(l.cameraId);
+      }
+    }
+    for (const cam of externalCameras) {
+      if (cam.activeInPublic || audienceModalOpen) activeCamIds.add(cam.id);
+      media.setExternalCameraPaused(cam.id, !activeCamIds.has(cam.id));
+    }
+  }, [show.scenes, editingSceneId, liveSceneId, externalCameras, audienceModalOpen]);
+
+  // Multi-camera handlers (Block 2)
+  const handleRefreshVideoDevices = useCallback(async () => {
+    if (!mediaManagerRef.current) return;
+    const list = await mediaManagerRef.current.enumerateVideoDevices();
+    setAvailableVideoDevices(list);
+  }, []);
+
+  const handleAddExternalCamera = useCallback(
+    async (deviceId: string, name: string) => {
+      const media = mediaManagerRef.current;
+      if (!media) return;
+      const id = createId('cam');
+      const pending: ExternalCameraConfig = {
+        id,
+        name,
+        deviceId,
+        status: 'requesting',
+        activeInPublic: externalCameras.length === 0,
+        createdAt: Date.now(),
+      };
+      setExternalCameras((prev) => [...prev, pending]);
+      try {
+        await media.startExternalCamera(id, deviceId, () => {
+          setExternalCameras((prev) =>
+            prev.map((c) =>
+              c.id === id
+                ? { ...c, status: 'disconnected', errorMessage: 'Dispositivo desconectado.' }
+                : c,
+            ),
+          );
+        });
+        const list = await media.enumerateVideoDevices();
+        setAvailableVideoDevices(list);
+        const found = list.find((d) => d.deviceId === deviceId);
+        setExternalCameras((prev) =>
+          prev.map((c) =>
+            c.id === id
+              ? {
+                  ...c,
+                  deviceLabel: found?.label,
+                  status: 'active',
+                  errorMessage: undefined,
+                }
+              : c,
+          ),
+        );
+        announce(`Cámara conectada: ${name}`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error conectando la cámara.';
+        setExternalCameras((prev) =>
+          prev.map((c) =>
+            c.id === id ? { ...c, status: 'error', errorMessage: msg } : c,
+          ),
+        );
+        throw new Error(msg);
+      }
+    },
+    [externalCameras.length, announce],
+  );
+
+  const handleReconnectExternalCamera = useCallback(
+    async (cameraId: string) => {
+      const media = mediaManagerRef.current;
+      const target = externalCameras.find((c) => c.id === cameraId);
+      if (!media || !target) return;
+      setExternalCameras((prev) =>
+        prev.map((c) =>
+          c.id === cameraId ? { ...c, status: 'requesting', errorMessage: undefined } : c,
+        ),
+      );
+      try {
+        await media.startExternalCamera(cameraId, target.deviceId, () => {
+          setExternalCameras((prev) =>
+            prev.map((c) =>
+              c.id === cameraId
+                ? { ...c, status: 'disconnected', errorMessage: 'Dispositivo desconectado.' }
+                : c,
+            ),
+          );
+        });
+        setExternalCameras((prev) =>
+          prev.map((c) =>
+            c.id === cameraId ? { ...c, status: 'active', errorMessage: undefined } : c,
+          ),
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error reconectando la cámara.';
+        setExternalCameras((prev) =>
+          prev.map((c) =>
+            c.id === cameraId ? { ...c, status: 'error', errorMessage: msg } : c,
+          ),
+        );
+      }
+    },
+    [externalCameras],
+  );
+
+  const handleDeleteExternalCamera = useCallback(
+    (cameraId: string) => {
+      mediaManagerRef.current?.stopExternalCamera(cameraId);
+      setExternalCameras((prev) => prev.filter((c) => c.id !== cameraId));
+      announce('Cámara exterior eliminada y pistas liberadas');
+    },
+    [announce],
+  );
+
+  // Global Keyboard Shortcuts (including Block 6 pro shortcuts)
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
       const tag = (ev.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (addLayerOpen || setlistOpen || exportModalState.open || audienceModalOpen) return;
+
+      // Escape: deselect active element
+      if (ev.key === 'Escape' && !editingLayerId) {
+        if (selectedLayerId || selectedLayerIds.length > 0) {
+          setSelectedLayerId(null);
+          setSelectedLayerIds([]);
+          return;
+        }
+      }
 
       // Undo / Redo
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
@@ -562,6 +781,79 @@ export function MainWorkspace() {
         ev.preventDefault();
         handleRedo();
         return;
+      }
+
+      // Pro shortcuts: Duplicate (Ctrl+D), Copy (Ctrl+C), Paste (Ctrl+V), Delete
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'd' && selectedLayerId && modeRef.current === 'live') {
+        ev.preventDefault();
+        commitShow((prev) => ({
+          ...prev,
+          scenes: prev.scenes.map((sc) => {
+            if (sc.id !== editingSceneIdRef.current) return sc;
+            const idx = sc.layers.findIndex((l) => l.id === selectedLayerId);
+            if (idx < 0) return sc;
+            const copy: Layer = {
+              ...structuredClone(sc.layers[idx]!),
+              id: createId('layer'),
+              name: `${sc.layers[idx]!.name} (Copia)`,
+            };
+            const next = [...sc.layers];
+            next.splice(idx + 1, 0, copy);
+            setSelectedLayerId(copy.id);
+            return { ...sc, layers: next };
+          }),
+        }));
+        announce('Capa duplicada');
+        return;
+      }
+
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'c' && selectedLayerId && modeRef.current === 'live') {
+        const sc = showRef.current.scenes.find((s) => s.id === editingSceneIdRef.current);
+        const found = sc?.layers.find((l) => l.id === selectedLayerId);
+        if (found) {
+          ev.preventDefault();
+          setClipboardLayer(structuredClone(found));
+          announce(`Capa copiada: ${found.name}`);
+          return;
+        }
+      }
+
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'v' && clipboardLayer && modeRef.current === 'live') {
+        ev.preventDefault();
+        const pasted: Layer = {
+          ...structuredClone(clipboardLayer),
+          id: createId('layer'),
+          name: `${clipboardLayer.name} (Pegada)`,
+        };
+        commitShow((prev) => ({
+          ...prev,
+          scenes: prev.scenes.map((sc) =>
+            sc.id === editingSceneIdRef.current ? { ...sc, layers: [pasted, ...sc.layers] } : sc,
+          ),
+        }));
+        setSelectedLayerId(pasted.id);
+        announce(`Capa pegada: ${pasted.name}`);
+        return;
+      }
+
+      if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedLayerId && !editingLayerId && modeRef.current === 'live') {
+        const sc = showRef.current.scenes.find((s) => s.id === editingSceneIdRef.current);
+        const target = sc?.layers.find((l) => l.id === selectedLayerId);
+        if (target && !target.locked) {
+          ev.preventDefault();
+          commitShow((prev) => ({
+            ...prev,
+            scenes: prev.scenes.map((s) =>
+              s.id === editingSceneIdRef.current
+                ? { ...s, layers: s.layers.filter((l) => l.id !== selectedLayerId) }
+                : s,
+            ),
+          }));
+          setSelectedLayerId(null);
+          setSelectedLayerIds((ids) => ids.filter((id) => id !== selectedLayerId));
+          announce(`Capa eliminada: ${target.name}`);
+          return;
+        }
       }
 
       // Setlist navigation Alt + ArrowLeft / ArrowRight
@@ -584,6 +876,10 @@ export function MainWorkspace() {
         }
         if (ev.code === 'Space') {
           ev.preventDefault();
+          if (selectedLayerId) {
+            setSpacePanning(true);
+            return;
+          }
           const scenes = showRef.current.scenes;
           const idx = scenes.findIndex((s) => s.id === liveSceneIdRef.current);
           const next = scenes[(idx + 1) % scenes.length];
@@ -620,19 +916,32 @@ export function MainWorkspace() {
       }
     };
 
+    const onKeyUp = (ev: KeyboardEvent) => {
+      if (ev.code === 'Space') setSpacePanning(false);
+    };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
   }, [
     addLayerOpen,
     setlistOpen,
     exportModalState.open,
     audienceModalOpen,
+    editingLayerId,
+    selectedLayerId,
+    selectedLayerIds.length,
+    clipboardLayer,
     handleUndo,
     handleRedo,
     navigateSong,
     launchSceneToLive,
     commitShow,
     handleSplitAtPlayhead,
+    announce,
   ]);
 
   // Derived active scenes & layers
@@ -1257,13 +1566,79 @@ export function MainWorkspace() {
               {/* Dual Monitors: CONSTRUYENDO + SALIDA STAGE */}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="flex flex-col rounded-[4px] border border-white/12 bg-[#0D0D0F] p-2.5">
-                  <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1.5">
-                    <span className="rounded-[2px] border border-white/15 bg-[#151517] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#F4F1EC]">
-                      CONSTRUYENDO
-                    </span>
-                    <span className="truncate pl-2 text-[11px] font-medium text-[#A9A5A0]">
-                      {editingScene.name}
-                    </span>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 pb-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded-[2px] border border-white/15 bg-[#151517] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#F4F1EC]">
+                        CONSTRUYENDO
+                      </span>
+                      <span className="max-w-[140px] truncate text-[11px] font-medium text-[#A9A5A0]">
+                        {editingScene.name}
+                      </span>
+                    </div>
+
+                    {/* Pro Transform & Guides Mini-Toolbar */}
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowPreviewGrid((v) => !v)}
+                        aria-pressed={showPreviewGrid}
+                        title="Mostrar/ocultar cuadrícula de guía"
+                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                          showPreviewGrid
+                            ? 'border-[#FF2A1A] bg-[#5E0B10] text-white'
+                            : 'border-white/12 bg-[#151517] text-[#A9A5A0] hover:text-[#F4F1EC]'
+                        }`}
+                      >
+                        <Grid3x3 className="inline h-3 w-3" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSnapEnabled((v) => !v)}
+                        aria-pressed={snapEnabled}
+                        title="Activar/desactivar snapping y guías"
+                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                          snapEnabled
+                            ? 'border-[#50C878]/70 bg-[#50C878]/15 text-[#50C878]'
+                            : 'border-white/12 bg-[#151517] text-[#A9A5A0] hover:text-[#F4F1EC]'
+                        }`}
+                      >
+                        <Magnet className="inline h-3 w-3" aria-hidden="true" />
+                      </button>
+                      {selectedLayerId && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            mutateEditingLayers((ls) =>
+                              ls.map((l) =>
+                                l.id === selectedLayerId
+                                  ? {
+                                      ...l,
+                                      transform: {
+                                        x: 0,
+                                        y: 0,
+                                        layerScale: 1,
+                                        contentScale: 1,
+                                        rotation: 0,
+                                        width: 1,
+                                        height: 1,
+                                        skewX: 0,
+                                        skewY: 0,
+                                        lockAspect: false,
+                                        showMeshGrid: l.transform.showMeshGrid,
+                                        quad: undefined,
+                                      },
+                                    }
+                                  : l,
+                              ),
+                            )
+                          }
+                          title="Restablecer malla y transformación de la capa seleccionada"
+                          className="rounded-[2px] border border-white/12 bg-[#151517] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#A9A5A0] hover:border-[#FF2A1A] hover:text-[#F4F1EC]"
+                        >
+                          <RotateCcw className="inline h-3 w-3" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="flex flex-1 items-center justify-center">
                     <WebGLCanvas
@@ -1280,21 +1655,60 @@ export function MainWorkspace() {
                       mediaResolver={mediaResolver}
                       onShaderError={handleShaderError}
                       label="Monitor Construyendo (Preview)"
-                    />
+                    >
+                      <TransformOverlay
+                        layers={editingScene.layers}
+                        selectedLayer={
+                          editingScene.layers.find((l) => l.id === selectedLayerId) ?? null
+                        }
+                        showGrid={showPreviewGrid}
+                        snapEnabled={snapEnabled}
+                        spacePanning={spacePanning}
+                        onUpdateTransform={(layerId: string, nextTransform: LayerTransform) =>
+                          mutateEditingLayers((ls) =>
+                            ls.map((l) =>
+                              l.id === layerId ? { ...l, transform: nextTransform } : l,
+                            ),
+                          )
+                        }
+                      />
+                    </WebGLCanvas>
                   </div>
                 </div>
 
                 <div className="flex flex-col rounded-[4px] border border-[#A80D12] bg-[#0D0D0F] p-2.5 shadow-[inset_0_1px_0_rgba(255,42,26,0.22)]">
-                  <div className="mb-2 flex items-center justify-between border-b border-[#A80D12]/50 pb-1.5">
+                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-[#A80D12]/50 pb-1.5">
                     <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#FF2A1A]/70 bg-[#5E0B10] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white">
                       <span className="ds-signal-dot h-1.5 w-1.5 rounded-full bg-[#FF2A1A]" />
                       SALIDA STAGE
                     </span>
-                    <span className="truncate pl-2 text-[11px] font-semibold text-[#A9A5A0]">
-                      {show.blackout ? 'BLACKOUT ACTIVO' : liveScene.name}
-                    </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="truncate text-[11px] font-semibold text-[#A9A5A0]">
+                        {show.blackout ? 'BLACKOUT ACTIVO' : liveScene.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleStageMonitorFullscreen()}
+                        title="Pantalla completa sobre contenedor raíz Stage (conserva vídeo, pantalla compartida y cámaras)"
+                        aria-label={stageFullscreen ? 'Salir de pantalla completa Stage' : 'Pantalla completa Stage'}
+                        className="ds-btn-secondary inline-flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                      >
+                        {stageFullscreen ? (
+                          <Minimize2 className="h-3 w-3 text-[#FF2A1A]" aria-hidden="true" />
+                        ) : (
+                          <Maximize2 className="h-3 w-3 text-[#FF2A1A]" aria-hidden="true" />
+                        )}
+                        <span className="hidden sm:inline">{stageFullscreen ? 'Salir' : 'Pantalla Completa'}</span>
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex flex-1 items-center justify-center">
+                  {/* Fullscreen root container: NO overflow:hidden, NO transform on ancestor */}
+                  <div
+                    ref={stageMonitorRootRef}
+                    className={`flex flex-1 items-center justify-center ${
+                      stageFullscreen ? 'h-screen w-screen bg-black p-0' : ''
+                    }`}
+                  >
                     <WebGLCanvas
                       sceneA={prevLiveScene && transitionProgress < 0.999 ? prevLiveScene : liveScene}
                       sceneB={prevLiveScene && transitionProgress < 0.999 ? liveScene : null}
@@ -1310,6 +1724,7 @@ export function MainWorkspace() {
                       handRef={handMetricsRef}
                       midiRef={midiCCRef}
                       mediaResolver={mediaResolver}
+                      onFullscreenChange={() => mediaManagerRef.current?.ensureVideosPlaying()}
                       onFps={setFps}
                       label="Monitor Salida Stage (Directo)"
                     />
@@ -1321,9 +1736,24 @@ export function MainWorkspace() {
               <LayerStack
                 layers={editingScene.layers}
                 selectedLayerId={selectedLayerId}
-                onSelectLayer={setSelectedLayerId}
+                selectedLayerIds={selectedLayerIds}
+                hasClipboard={clipboardLayer !== null}
+                onSelectLayer={(id, additive) => {
+                  if (additive) {
+                    setSelectedLayerIds((prev) =>
+                      prev.includes(id)
+                        ? prev.filter((item) => item !== id)
+                        : [...new Set([...prev, ...(selectedLayerId ? [selectedLayerId] : []), id])],
+                    );
+                    setSelectedLayerId(id);
+                  } else {
+                    setSelectedLayerId(id);
+                    setSelectedLayerIds([id]);
+                  }
+                }}
                 onEditLayer={(id) => {
                   setSelectedLayerId(id);
+                  setSelectedLayerIds([id]);
                   setEditingLayerId(id);
                 }}
                 onOpenAddLayer={() => setAddLayerOpen(true)}
@@ -1342,6 +1772,16 @@ export function MainWorkspace() {
                 onToggleVisible={(id) =>
                   mutateEditingLayers((ls) =>
                     ls.map((l) => (l.id === id ? { ...l, visible: !l.visible } : l)),
+                  )
+                }
+                onToggleLock={(id) =>
+                  mutateEditingLayers((ls) =>
+                    ls.map((l) => (l.id === id ? { ...l, locked: !l.locked } : l)),
+                  )
+                }
+                onRenameLayer={(id, name) =>
+                  mutateEditingLayers((ls) =>
+                    ls.map((l) => (l.id === id ? { ...l, name } : l)),
                   )
                 }
                 onToggleAudio={(id) =>
@@ -1384,6 +1824,67 @@ export function MainWorkspace() {
                   mutateEditingLayers((ls) => ls.filter((l) => l.id !== layerId));
                   if (editingLayerId === layerId) setEditingLayerId(null);
                   if (selectedLayerId === layerId) setSelectedLayerId(null);
+                  setSelectedLayerIds((prev) => prev.filter((item) => item !== layerId));
+                }}
+                onCopySelected={() => {
+                  const found = editingScene.layers.find((l) => l.id === selectedLayerId);
+                  if (found) {
+                    setClipboardLayer(structuredClone(found));
+                    announce(`Capa copiada: ${found.name}`);
+                  }
+                }}
+                onPasteLayer={() => {
+                  if (!clipboardLayer) return;
+                  const pasted: Layer = {
+                    ...structuredClone(clipboardLayer),
+                    id: createId('layer'),
+                    name: `${clipboardLayer.name} (Pegada)`,
+                  };
+                  mutateEditingLayers((ls) => [pasted, ...ls]);
+                  setSelectedLayerId(pasted.id);
+                  announce(`Capa pegada: ${pasted.name}`);
+                }}
+                onGroupSelected={() => {
+                  if (selectedLayerIds.length < 2) return;
+                  const grpId = createId('grp');
+                  mutateEditingLayers((ls) =>
+                    ls.map((l) => (selectedLayerIds.includes(l.id) ? { ...l, groupId: grpId } : l)),
+                  );
+                  announce(`Grupo creado con ${selectedLayerIds.length} capas`);
+                }}
+                onUngroupSelected={() => {
+                  const targets = new Set(selectedLayerIds.length > 0 ? selectedLayerIds : selectedLayerId ? [selectedLayerId] : []);
+                  const groupIds = new Set(
+                    editingScene.layers
+                      .filter((l) => targets.has(l.id) && l.groupId)
+                      .map((l) => l.groupId!),
+                  );
+                  mutateEditingLayers((ls) =>
+                    ls.map((l) => (l.groupId && groupIds.has(l.groupId) ? { ...l, groupId: undefined } : l)),
+                  );
+                  announce('Capas desagrupadas');
+                }}
+                onDistributeSelected={(axis) => {
+                  const targets = editingScene.layers.filter((l) => selectedLayerIds.includes(l.id));
+                  if (targets.length < 2) return;
+                  mutateEditingLayers((ls) => {
+                    const step = 1.4 / Math.max(1, targets.length - 1);
+                    const idToOffset = new Map<string, number>();
+                    targets.forEach((t, i) => idToOffset.set(t.id, Number((-0.7 + i * step).toFixed(2))));
+                    return ls.map((l) => {
+                      const val = idToOffset.get(l.id);
+                      if (val === undefined) return l;
+                      return {
+                        ...l,
+                        transform: {
+                          ...l.transform,
+                          [axis]: val,
+                          quad: undefined,
+                        },
+                      };
+                    });
+                  });
+                  announce(`Capas distribuidas en eje ${axis.toUpperCase()}`);
                 }}
               />
             </main>
@@ -1475,6 +1976,27 @@ export function MainWorkspace() {
           mutateEditingLayers((ls) =>
             ls.map((l) => (l.id === editingLayer.id ? { ...l, ...patch } : l)),
           );
+        }}
+        onDuplicateLayer={(layerId) => {
+          mutateEditingLayers((ls) => {
+            const idx = ls.findIndex((l) => l.id === layerId);
+            if (idx < 0) return ls;
+            const copy: Layer = {
+              ...structuredClone(ls[idx]!),
+              id: createId('layer'),
+              name: `${ls[idx]!.name} (Copia)`,
+            };
+            const next = [...ls];
+            next.splice(idx + 1, 0, copy);
+            setSelectedLayerId(copy.id);
+            setEditingLayerId(copy.id);
+            return next;
+          });
+        }}
+        onDeleteLayer={(layerId) => {
+          mutateEditingLayers((ls) => ls.filter((l) => l.id !== layerId));
+          setEditingLayerId(null);
+          if (selectedLayerId === layerId) setSelectedLayerId(null);
         }}
         onClose={() => {
           midiEngineRef.current?.cancelLearn();
@@ -1684,6 +2206,74 @@ export function MainWorkspace() {
         onAddAudienceLayer={() => {
           handleAddLayer('audienceCam');
           setAudienceModalOpen(false);
+        }}
+        externalCameras={externalCameras}
+        availableDevices={availableVideoDevices}
+        getCameraStream={(cameraId) =>
+          mediaManagerRef.current?.getExternalCameraStream(cameraId) ?? null
+        }
+        onRefreshDevices={handleRefreshVideoDevices}
+        onAddExternalCamera={handleAddExternalCamera}
+        onRenameExternalCamera={(cameraId, name) =>
+          setExternalCameras((prev) =>
+            prev.map((c) => (c.id === cameraId ? { ...c, name } : c)),
+          )
+        }
+        onChangeExternalCameraDevice={async (cameraId, deviceId) => {
+          setExternalCameras((prev) =>
+            prev.map((c) => (c.id === cameraId ? { ...c, deviceId } : c)),
+          );
+          const media = mediaManagerRef.current;
+          if (!media) return;
+          try {
+            await media.startExternalCamera(cameraId, deviceId, () => {
+              setExternalCameras((prev) =>
+                prev.map((c) =>
+                  c.id === cameraId
+                    ? { ...c, status: 'disconnected', errorMessage: 'Dispositivo desconectado.' }
+                    : c,
+                ),
+              );
+            });
+            setExternalCameras((prev) =>
+              prev.map((c) =>
+                c.id === cameraId ? { ...c, status: 'active', errorMessage: undefined } : c,
+              ),
+            );
+          } catch (err) {
+            setExternalCameras((prev) =>
+              prev.map((c) =>
+                c.id === cameraId
+                  ? {
+                      ...c,
+                      status: 'error',
+                      errorMessage: err instanceof Error ? err.message : 'Error de dispositivo',
+                    }
+                  : c,
+              ),
+            );
+          }
+        }}
+        onReconnectExternalCamera={handleReconnectExternalCamera}
+        onDeleteExternalCamera={handleDeleteExternalCamera}
+        onInsertCameraToStage={(cameraId) => {
+          const cam = externalCameras.find((c) => c.id === cameraId);
+          if (!cam) return;
+          const layer = createLayer('webcam', {
+            name: cam.name,
+            cameraId: cam.id,
+          });
+          mutateEditingLayers((ls) => [layer, ...ls]);
+          setSelectedLayerId(layer.id);
+          setSelectedLayerIds([layer.id]);
+          setAudienceModalOpen(false);
+          announce(`Cámara insertada en Stage: ${cam.name}`);
+        }}
+        onSetPublicActiveCamera={(cameraId) => {
+          setExternalCameras((prev) =>
+            prev.map((c) => ({ ...c, activeInPublic: c.id === cameraId })),
+          );
+          announce('Cámara activa en modo público actualizada');
         }}
         onClose={() => setAudienceModalOpen(false)}
       />

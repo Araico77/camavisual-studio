@@ -2,15 +2,29 @@ import { useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Box,
+  Camera,
+  ClipboardPaste,
   Copy,
   Download,
   Eye,
   EyeOff,
+  Film,
   GripVertical,
+  Group,
+  Hexagon,
+  Image as ImageIcon,
   Layers,
+  Lock,
+  Monitor,
+  Pencil,
   Plus,
   Sliders,
+  Sparkles,
   Trash2,
+  Type,
+  Ungroup,
+  Unlock,
   Upload,
   Volume2,
   VolumeX,
@@ -22,24 +36,48 @@ import { BLEND_MODES, GENERATOR_MAP, POST_FX_LIST } from '../data/catalogs';
 interface LayerStackProps {
   layers: Layer[];
   selectedLayerId: string | null;
-  onSelectLayer: (layerId: string) => void;
+  selectedLayerIds?: string[];
+  hasClipboard?: boolean;
+  onSelectLayer: (layerId: string, additive?: boolean) => void;
   onEditLayer: (layerId: string) => void;
   onOpenAddLayer: () => void;
   onLoadLayerJson: (file: File) => void;
   onExportLayerJson: (layer: Layer) => void;
   onReorderLayers: (fromIndex: number, toIndex: number) => void;
   onToggleVisible: (layerId: string) => void;
+  onToggleLock?: (layerId: string) => void;
+  onRenameLayer?: (layerId: string, name: string) => void;
   onToggleAudio: (layerId: string) => void;
   onAddFx: (layerId: string, fxType: PostFxId) => void;
   onRemoveFx: (layerId: string, fxId: string) => void;
   onBlendModeChange: (layerId: string, mode: BlendMode) => void;
   onDuplicateLayer: (layerId: string) => void;
   onDeleteLayer: (layerId: string) => void;
+  onCopySelected?: () => void;
+  onPasteLayer?: () => void;
+  onGroupSelected?: () => void;
+  onUngroupSelected?: () => void;
+  onDistributeSelected?: (axis: 'x' | 'y') => void;
+}
+
+function getElementTypeMeta(layer: Layer) {
+  if (layer.generator === 'video') return { label: 'Vídeo', Icon: Film };
+  if (layer.generator === 'image') return { label: 'Imagen', Icon: ImageIcon };
+  if (layer.generator === 'screenCapture') return { label: 'Pantalla', Icon: Monitor };
+  if (layer.generator === 'webcam' || layer.generator === 'audienceCam') {
+    return { label: 'Cámara', Icon: Camera };
+  }
+  if (layer.generator === 'polygon') return { label: 'Polígono', Icon: Hexagon };
+  if (layer.generator === 'object3d') return { label: '3D', Icon: Box };
+  if (layer.generator === 'text') return { label: 'Texto', Icon: Type };
+  return { label: 'Shader', Icon: Sparkles };
 }
 
 export function LayerStack({
   layers,
   selectedLayerId,
+  selectedLayerIds = [],
+  hasClipboard = false,
   onSelectLayer,
   onEditLayer,
   onOpenAddLayer,
@@ -47,15 +85,29 @@ export function LayerStack({
   onExportLayerJson,
   onReorderLayers,
   onToggleVisible,
+  onToggleLock,
+  onRenameLayer,
   onToggleAudio,
   onAddFx,
   onRemoveFx,
   onBlendModeChange,
   onDuplicateLayer,
   onDeleteLayer,
+  onCopySelected,
+  onPasteLayer,
+  onGroupSelected,
+  onUngroupSelected,
+  onDistributeSelected,
 }: LayerStackProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+
+  const multiCount = selectedLayerIds.length;
+  const anySelectedGrouped = layers.some(
+    (l) => (selectedLayerIds.includes(l.id) || l.id === selectedLayerId) && Boolean(l.groupId),
+  );
 
   return (
     <section
@@ -72,12 +124,77 @@ export function LayerStack({
           >
             SCENE LAYERS ({layers.length})
           </h2>
-          <span className="hidden md:inline text-[11px] text-[#A9A5A0]">
-            (arriba = primer plano · arrastra para reordenar o soltar sobre una escena)
+          <span className="hidden xl:inline text-[11px] text-[#A9A5A0]">
+            (Ctrl+Clic multiselección · arrastra para reordenar · Supr / Ctrl+D / Ctrl+C-V)
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {multiCount >= 2 && onGroupSelected && (
+            <button
+              type="button"
+              onClick={onGroupSelected}
+              title="Agrupar capas seleccionadas"
+              className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2 py-1 text-[10px] font-bold uppercase"
+            >
+              <Group className="h-3 w-3 text-[#FF2A1A]" aria-hidden="true" />
+              <span>Agrupar ({multiCount})</span>
+            </button>
+          )}
+          {anySelectedGrouped && onUngroupSelected && (
+            <button
+              type="button"
+              onClick={onUngroupSelected}
+              title="Desagrupar"
+              className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] px-2 py-1 text-[10px] font-bold uppercase"
+            >
+              <Ungroup className="h-3 w-3" aria-hidden="true" />
+              <span>Desagrupar</span>
+            </button>
+          )}
+          {multiCount >= 2 && onDistributeSelected && (
+            <>
+              <button
+                type="button"
+                onClick={() => onDistributeSelected('x')}
+                className="ds-btn-secondary rounded-[3px] px-2 py-1 text-[10px] font-bold uppercase"
+                title="Distribuir horizontalmente"
+              >
+                Dist. H
+              </button>
+              <button
+                type="button"
+                onClick={() => onDistributeSelected('y')}
+                className="ds-btn-secondary rounded-[3px] px-2 py-1 text-[10px] font-bold uppercase"
+                title="Distribuir verticalmente"
+              >
+                Dist. V
+              </button>
+            </>
+          )}
+          {selectedLayerId && onCopySelected && (
+            <button
+              type="button"
+              onClick={onCopySelected}
+              title="Copiar capa (Ctrl+C)"
+              aria-label="Copiar capa seleccionada"
+              className="ds-btn-secondary rounded-[3px] p-1"
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {hasClipboard && onPasteLayer && (
+            <button
+              type="button"
+              onClick={onPasteLayer}
+              title="Pegar capa (Ctrl+V)"
+              aria-label="Pegar capa copiada"
+              className="ds-btn-secondary rounded-[3px] p-1 text-[#50C878]"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -117,14 +234,21 @@ export function LayerStack({
           </div>
         ) : (
           layers.map((layer, index) => {
-            const isSelected = layer.id === selectedLayerId;
+            const isSelected =
+              layer.id === selectedLayerId || selectedLayerIds.includes(layer.id);
             const genMeta = GENERATOR_MAP[layer.generator];
+            const typeMeta = getElementTypeMeta(layer);
+            const TypeIcon = typeMeta.Icon;
 
             return (
               <div
                 key={layer.id}
-                draggable
+                draggable={!layer.locked}
                 onDragStart={(ev) => {
+                  if (layer.locked) {
+                    ev.preventDefault();
+                    return;
+                  }
                   setDragIndex(index);
                   ev.dataTransfer.setData('application/x-camavisual-layer', layer.id);
                   ev.dataTransfer.effectAllowed = 'move';
@@ -138,7 +262,7 @@ export function LayerStack({
                   setDragIndex(null);
                 }}
                 onDragEnd={() => setDragIndex(null)}
-                onClick={() => onSelectLayer(layer.id)}
+                onClick={(ev) => onSelectLayer(layer.id, ev.ctrlKey || ev.metaKey || ev.shiftKey)}
                 className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors ${
                   isSelected
                     ? 'bg-[#1C1C1F] border-l-2 border-l-[#FF2A1A]'
@@ -149,7 +273,9 @@ export function LayerStack({
               >
                 <div className="flex min-w-0 flex-1 items-center gap-1.5">
                   <span
-                    className="cursor-grab text-[#A9A5A0]/60 hover:text-[#F4F1EC]"
+                    className={`text-[#A9A5A0]/60 ${
+                      layer.locked ? 'cursor-not-allowed opacity-30' : 'cursor-grab hover:text-[#F4F1EC]'
+                    }`}
                     title="Arrastra para reordenar o mover a otra escena"
                     aria-hidden="true"
                   >
@@ -159,7 +285,7 @@ export function LayerStack({
                   <div className="flex flex-col" onClick={(ev) => ev.stopPropagation()}>
                     <button
                       type="button"
-                      disabled={index === 0}
+                      disabled={index === 0 || layer.locked}
                       onClick={() => onReorderLayers(index, index - 1)}
                       aria-label={`Subir capa ${layer.name}`}
                       className="text-[#A9A5A0] hover:text-[#F4F1EC] disabled:opacity-25"
@@ -168,7 +294,7 @@ export function LayerStack({
                     </button>
                     <button
                       type="button"
-                      disabled={index === layers.length - 1}
+                      disabled={index === layers.length - 1 || layer.locked}
                       onClick={() => onReorderLayers(index, index + 1)}
                       aria-label={`Bajar capa ${layer.name}`}
                       className="text-[#A9A5A0] hover:text-[#F4F1EC] disabled:opacity-25"
@@ -191,6 +317,23 @@ export function LayerStack({
                     {layer.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                   </button>
 
+                  {onToggleLock && (
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        onToggleLock(layer.id);
+                      }}
+                      aria-label={layer.locked ? `Desbloquear capa ${layer.name}` : `Bloquear capa ${layer.name}`}
+                      title={layer.locked ? 'Desbloquear capa' : 'Bloquear capa'}
+                      className={`rounded-[2px] p-1 transition-colors ${
+                        layer.locked ? 'text-[#FFB020] hover:bg-white/10' : 'text-[#A9A5A0]/50 hover:text-[#F4F1EC]'
+                      }`}
+                    >
+                      {layer.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={(ev) => {
@@ -205,10 +348,72 @@ export function LayerStack({
                     {layer.audioEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
                   </button>
 
-                  <span className="truncate text-xs font-bold text-[#F4F1EC]">{layer.name}</span>
-                  <span className="hidden sm:inline-block shrink-0 rounded-[2px] border border-white/12 bg-[#070707] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#A9A5A0]">
-                    {genMeta?.label ?? layer.generator}
+                  {/* Element Type Indicator */}
+                  <span
+                    title={genMeta?.label ?? layer.generator}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[#FF2A1A]/35 bg-[#070707] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.06em] text-[#FF2A1A]"
+                  >
+                    <TypeIcon className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">{typeMeta.label}</span>
                   </span>
+
+                  {/* Inline Renameable Layer Name */}
+                  {renamingId === layer.id ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={renameDraft}
+                      onClick={(ev) => ev.stopPropagation()}
+                      onChange={(ev) => setRenameDraft(ev.target.value)}
+                      onBlur={() => {
+                        if (renameDraft.trim()) onRenameLayer?.(layer.id, renameDraft.trim());
+                        setRenamingId(null);
+                      }}
+                      onKeyDown={(ev) => {
+                        if (ev.key === 'Enter') {
+                          if (renameDraft.trim()) onRenameLayer?.(layer.id, renameDraft.trim());
+                          setRenamingId(null);
+                        } else if (ev.key === 'Escape') {
+                          setRenamingId(null);
+                        }
+                      }}
+                      className="w-36 rounded-[2px] border border-[#FF2A1A] bg-[#070707] px-1.5 py-0.5 text-xs font-bold text-[#F4F1EC]"
+                    />
+                  ) : (
+                    <div className="flex min-w-0 items-center gap-1">
+                      <span
+                        onDoubleClick={(ev) => {
+                          if (!onRenameLayer) return;
+                          ev.stopPropagation();
+                          setRenamingId(layer.id);
+                          setRenameDraft(layer.name);
+                        }}
+                        className="truncate text-xs font-bold text-[#F4F1EC]"
+                      >
+                        {layer.name}
+                      </span>
+                      {onRenameLayer && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            setRenamingId(layer.id);
+                            setRenameDraft(layer.name);
+                          }}
+                          aria-label={`Renombrar ${layer.name}`}
+                          className="text-[#A9A5A0]/50 hover:text-[#F4F1EC]"
+                        >
+                          <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {layer.groupId && (
+                    <span className="shrink-0 rounded-[2px] border border-white/15 bg-[#151517] px-1 py-0.5 text-[9px] font-bold uppercase text-[#A9A5A0]">
+                      GRP
+                    </span>
+                  )}
                 </div>
 
                 {/* Right controls */}
@@ -285,7 +490,7 @@ export function LayerStack({
                     type="button"
                     onClick={() => onDuplicateLayer(layer.id)}
                     aria-label={`Duplicar capa ${layer.name}`}
-                    title="Duplicar capa"
+                    title="Duplicar capa (Ctrl+D)"
                     className="ds-btn-secondary rounded-[3px] p-1"
                   >
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
@@ -293,10 +498,11 @@ export function LayerStack({
 
                   <button
                     type="button"
+                    disabled={layer.locked}
                     onClick={() => onDeleteLayer(layer.id)}
                     aria-label={`Eliminar capa ${layer.name}`}
-                    title="Eliminar capa"
-                    className="ds-btn-secondary rounded-[3px] p-1 hover:border-[#FF4D4D] hover:bg-[#5E0B10] hover:text-[#FF4D4D]"
+                    title="Eliminar capa (Supr)"
+                    className="ds-btn-secondary rounded-[3px] p-1 hover:border-[#FF4D4D] hover:bg-[#5E0B10] hover:text-[#FF4D4D] disabled:opacity-30"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>

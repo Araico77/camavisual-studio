@@ -1,5 +1,20 @@
 import type { Layer } from '../types/visuals';
 
+interface ExternalCameraRuntime {
+  id: string;
+  deviceId: string;
+  stream: MediaStream;
+  video: HTMLVideoElement;
+  paused: boolean;
+}
+
+export interface VideoInputDeviceInfo {
+  deviceId: string;
+  label: string;
+}
+
+const MAX_CONCURRENT_CAMERAS = 4;
+
 export class MediaSourceManager {
   private webcamStream: MediaStream | null = null;
   private webcamVideo: HTMLVideoElement | null = null;
@@ -10,8 +25,131 @@ export class MediaSourceManager {
   private audienceVideo: HTMLVideoElement | null = null;
   private audienceStream: MediaStream | null = null;
 
+  private externalCameras = new Map<string, ExternalCameraRuntime>();
+  private remoteFrames = new Map<string, ImageBitmap | HTMLImageElement>();
+
   private imageCache = new Map<string, HTMLImageElement>();
   private videoCache = new Map<string, HTMLVideoElement>();
+
+  public async enumerateVideoDevices(): Promise<VideoInputDeviceInfo[]> {
+    if (!navigator.mediaDevices?.enumerateDevices) return [];
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices
+      .filter((d) => d.kind === 'videoinput')
+      .map((d, idx) => ({
+        deviceId: d.deviceId,
+        label: d.label || `Cámara ${idx + 1}`,
+      }));
+  }
+
+  public formatCameraError(err: unknown): string {
+    if (err instanceof DOMException) {
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        return 'Permiso de cámara denegado por el navegador.';
+      }
+      if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        return 'No se ha encontrado ninguna cámara conectada.';
+      }
+      if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+        return 'La cámara está ocupada por otra aplicación o pestaña.';
+      }
+      if (err.name === 'OverconstrainedError') {
+        return 'El dispositivo seleccionado ya no está disponible o no admite la resolución.';
+      }
+    }
+    return err instanceof Error ? err.message : 'No se pudo conectar la cámara.';
+  }
+
+  public async startExternalCamera(
+    cameraId: string,
+    deviceId: string,
+    onDisconnect?: () => void,
+  ): Promise<MediaStream> {
+    this.stopExternalCamera(cameraId);
+
+    const activeCount = this.externalCameras.size;
+    if (activeCount >= MAX_CONCURRENT_CAMERAS) {
+      throw new Error(
+        `Límite de rendimiento alcanzado (${MAX_CONCURRENT_CAMERAS} cámaras simultáneas activas). Desconecta una cámara antes de añadir otra.`,
+      );
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Este navegador no soporta acceso a cámaras (getUserMedia).');
+    }
+
+    try {
+      const videoConstraints: MediaTrackConstraints = deviceId
+        ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        : { width: { ideal: 1280 }, height: { ideal: 720 } };
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: videoConstraints,
+        audio: false,
+      });
+
+      const vid = document.createElement('video');
+      vid.srcObject = stream;
+      vid.muted = true;
+      vid.playsInline = true;
+      await vid.play();
+
+      const track = stream.getVideoTracks()[0];
+      if (track) {
+        track.onended = () => {
+          this.stopExternalCamera(cameraId);
+          onDisconnect?.();
+        };
+      }
+
+      this.externalCameras.set(cameraId, {
+        id: cameraId,
+        deviceId,
+        stream,
+        video: vid,
+        paused: false,
+      });
+
+      return stream;
+    } catch (err) {
+      this.stopExternalCamera(cameraId);
+      throw new Error(this.formatCameraError(err));
+    }
+  }
+
+  public stopExternalCamera(cameraId: string): void {
+    const rt = this.externalCameras.get(cameraId);
+    if (!rt) return;
+    rt.stream.getTracks().forEach((t) => {
+      t.onended = null;
+      t.stop();
+    });
+    rt.video.pause();
+    rt.video.srcObject = null;
+    this.externalCameras.delete(cameraId);
+  }
+
+  public setExternalCameraPaused(cameraId: string, paused: boolean): void {
+    const rt = this.externalCameras.get(cameraId);
+    if (!rt || rt.paused === paused) return;
+    rt.paused = paused;
+    if (paused) {
+      rt.video.pause();
+    } else {
+      void rt.video.play().catch(() => {});
+    }
+  }
+
+  public getExternalCameraStream(cameraId: string): MediaStream | null {
+    return this.externalCameras.get(cameraId)?.stream ?? null;
+  }
+
+  public getExternalCameraVideo(cameraId: string): HTMLVideoElement | null {
+    return this.externalCameras.get(cameraId)?.video ?? null;
+  }
+
+  public getActiveExternalCameraIds(): string[] {
+    return Array.from(this.externalCameras.keys());
+  }
 
   public async toggleWebcam(): Promise<boolean> {
     if (this.webcamStream) {
@@ -31,9 +169,9 @@ export class MediaSourceManager {
       await vid.play();
       this.webcamVideo = vid;
       return true;
-    } catch {
+    } catch (err) {
       this.stopWebcam();
-      throw new Error('Permiso de cámara denegado o sin webcam disponible.');
+      throw new Error(this.formatCameraError(err));
     }
   }
 
@@ -43,6 +181,7 @@ export class MediaSourceManager {
       this.webcamStream = null;
     }
     if (this.webcamVideo) {
+      this.webcamVideo.pause();
       this.webcamVideo.srcObject = null;
       this.webcamVideo = null;
     }
@@ -87,15 +226,21 @@ export class MediaSourceManager {
       this.screenStream = null;
     }
     if (this.screenVideo) {
+      this.screenVideo.pause();
       this.screenVideo.srcObject = null;
       this.screenVideo = null;
     }
+  }
+
+  public getScreenVideo(): HTMLVideoElement | null {
+    return this.screenVideo;
   }
 
   public setAudienceStream(stream: MediaStream | null): void {
     this.audienceStream = stream;
     if (!stream) {
       if (this.audienceVideo) {
+        this.audienceVideo.pause();
         this.audienceVideo.srcObject = null;
         this.audienceVideo = null;
       }
@@ -117,15 +262,84 @@ export class MediaSourceManager {
     return this.audienceStream !== null;
   }
 
+  /**
+   * Used by StageOutputPage (?stage=1) to receive live video/screen/camera frames synced from Console.
+   */
+  public setRemoteFrame(mediaKey: string, frame: ImageBitmap | string): void {
+    const prev = this.remoteFrames.get(mediaKey);
+    if (typeof frame === 'string') {
+      const img = prev instanceof HTMLImageElement ? prev : new Image();
+      img.src = frame;
+      this.remoteFrames.set(mediaKey, img);
+    } else {
+      if (prev && typeof (prev as ImageBitmap).close === 'function') {
+        try {
+          (prev as ImageBitmap).close();
+        } catch {
+          // Ignore
+        }
+      }
+      this.remoteFrames.set(mediaKey, frame);
+    }
+  }
+
+  /**
+   * Keeps all playing video streams active across fullscreen transitions.
+   */
+  public ensureVideosPlaying(): void {
+    const list: (HTMLVideoElement | null)[] = [
+      this.webcamVideo,
+      this.screenVideo,
+      this.audienceVideo,
+      ...Array.from(this.externalCameras.values())
+        .filter((c) => !c.paused)
+        .map((c) => c.video),
+      ...Array.from(this.videoCache.values()),
+    ];
+    for (const v of list) {
+      if (v && v.paused && !v.ended && v.readyState >= 2) {
+        void v.play().catch(() => {});
+      }
+    }
+  }
+
+  public getMediaKeyForLayer(layer: Layer): string | null {
+    if (layer.generator === 'screenCapture') return 'screenCapture';
+    if (layer.generator === 'audienceCam') {
+      return layer.cameraId ? `camera:${layer.cameraId}` : 'audienceCam';
+    }
+    if (layer.generator === 'webcam') {
+      return layer.cameraId ? `camera:${layer.cameraId}` : 'webcam';
+    }
+    if (layer.generator === 'video' && layer.videoUrl) return `video:${layer.id}`;
+    if (layer.generator === 'image' && layer.mediaUrl) return `image:${layer.id}`;
+    return null;
+  }
+
   public resolveLayerMedia(layer: Layer): TexImageSource | null {
     if (layer.generator === 'webcam') {
-      return this.webcamVideo && this.webcamVideo.readyState >= 2 ? this.webcamVideo : null;
+      if (layer.cameraId) {
+        const ext = this.externalCameras.get(layer.cameraId);
+        if (ext && !ext.paused && ext.video.readyState >= 2) return ext.video;
+        const remote = this.remoteFrames.get(`camera:${layer.cameraId}`);
+        if (remote) return remote;
+      }
+      if (this.webcamVideo && this.webcamVideo.readyState >= 2) return this.webcamVideo;
+      return this.remoteFrames.get('webcam') ?? null;
     }
     if (layer.generator === 'screenCapture') {
-      return this.screenVideo && this.screenVideo.readyState >= 2 ? this.screenVideo : null;
+      if (this.screenVideo && this.screenVideo.readyState >= 2) return this.screenVideo;
+      return this.remoteFrames.get('screenCapture') ?? null;
     }
     if (layer.generator === 'audienceCam') {
-      return this.audienceVideo && this.audienceVideo.readyState >= 2 ? this.audienceVideo : null;
+      if (layer.cameraId) {
+        const ext = this.externalCameras.get(layer.cameraId);
+        if (ext && !ext.paused && ext.video.readyState >= 2) return ext.video;
+        const remote = this.remoteFrames.get(`camera:${layer.cameraId}`);
+        if (remote) return remote;
+      }
+      if (this.audienceVideo && this.audienceVideo.readyState >= 2) return this.audienceVideo;
+      return this.remoteFrames.get('audienceCam') ?? null;
     }
     if (layer.generator === 'image' && layer.mediaUrl) {
       let img = this.imageCache.get(layer.mediaUrl);
@@ -135,7 +349,8 @@ export class MediaSourceManager {
         img.src = layer.mediaUrl;
         this.imageCache.set(layer.mediaUrl, img);
       }
-      return img.complete && img.naturalWidth > 0 ? img : null;
+      if (img.complete && img.naturalWidth > 0) return img;
+      return this.remoteFrames.get(`image:${layer.id}`) ?? null;
     }
     if (layer.generator === 'video' && layer.videoUrl) {
       let vid = this.videoCache.get(layer.videoUrl);
@@ -148,8 +363,11 @@ export class MediaSourceManager {
         vid.playsInline = true;
         void vid.play().catch(() => {});
         this.videoCache.set(layer.videoUrl, vid);
+      } else if (vid.paused && !vid.ended && vid.readyState >= 2) {
+        void vid.play().catch(() => {});
       }
-      return vid.readyState >= 2 ? vid : null;
+      if (vid.readyState >= 2) return vid;
+      return this.remoteFrames.get(`video:${layer.id}`) ?? null;
     }
     return null;
   }
@@ -158,10 +376,23 @@ export class MediaSourceManager {
     this.stopWebcam();
     this.stopScreenCapture();
     this.setAudienceStream(null);
+    for (const id of Array.from(this.externalCameras.keys())) {
+      this.stopExternalCamera(id);
+    }
     for (const v of this.videoCache.values()) {
       v.pause();
       v.src = '';
     }
+    for (const frame of this.remoteFrames.values()) {
+      if (typeof (frame as ImageBitmap).close === 'function') {
+        try {
+          (frame as ImageBitmap).close();
+        } catch {
+          // Ignore
+        }
+      }
+    }
+    this.remoteFrames.clear();
     this.videoCache.clear();
     this.imageCache.clear();
   }

@@ -1,4 +1,5 @@
 import type {
+  ExternalCameraConfig,
   GeneratorId,
   MediaBlobRecord,
   Show,
@@ -16,6 +17,7 @@ export const STORAGE_KEYS = {
   ACTIVE_SONG: 'camavisual_active_song_v1',
   SONGS_FALLBACK: 'camavisual_songs_fallback_v1',
   FAVORITE_LAYERS: 'camavisual_favorite_layers_v1',
+  EXTERNAL_CAMERAS: 'camavisual_external_cameras_v1',
 } as const;
 
 const DB_NAME = 'camavisual_library_v1';
@@ -23,13 +25,28 @@ const DB_VERSION = 1;
 const STORE_SONGS = 'songs';
 const STORE_MEDIA = 'mediaBlobs';
 
-export function sanitizeShowForPersistence(show: Show): Show {
+export function migrateShow(raw: Show): Show {
   return {
-    ...show,
-    scenes: show.scenes.map((scene) => ({
+    ...raw,
+    scenes: raw.scenes.map((scene) => ({
       ...scene,
       layers: scene.layers.map((layer) => ({
         ...layer,
+        locked: layer.locked ?? false,
+        transform: {
+          x: layer.transform?.x ?? 0,
+          y: layer.transform?.y ?? 0,
+          layerScale: layer.transform?.layerScale ?? 1,
+          contentScale: layer.transform?.contentScale ?? 1,
+          rotation: layer.transform?.rotation ?? 0,
+          width: layer.transform?.width ?? 1,
+          height: layer.transform?.height ?? 1,
+          skewX: layer.transform?.skewX ?? 0,
+          skewY: layer.transform?.skewY ?? 0,
+          lockAspect: layer.transform?.lockAspect ?? false,
+          showMeshGrid: layer.transform?.showMeshGrid ?? false,
+          ...(layer.transform?.quad ? { quad: layer.transform.quad } : {}),
+        },
         videoUrl: layer.videoUrl?.startsWith('blob:') ? undefined : layer.videoUrl,
         mediaUrl: layer.mediaUrl?.startsWith('blob:') ? undefined : layer.mediaUrl,
       })),
@@ -37,18 +54,66 @@ export function sanitizeShowForPersistence(show: Show): Show {
   };
 }
 
+export function sanitizeShowForPersistence(show: Show): Show {
+  return migrateShow(show);
+}
+
 export function loadShowFromLocal(): Show {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.SHOW);
     if (!raw) return createDefaultShow();
     const parsed = JSON.parse(raw) as Partial<Show>;
-    if (parsed && parsed.version === 2 && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
-      return sanitizeShowForPersistence(parsed as Show);
+    if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
+      return migrateShow({
+        ...createDefaultShow(),
+        ...parsed,
+        version: 2,
+        scenes: parsed.scenes,
+      });
     }
   } catch {
     // Fallback to default show
   }
   return createDefaultShow();
+}
+
+export function loadExternalCameras(): ExternalCameraConfig[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.EXTERNAL_CAMERAS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((c): c is Partial<ExternalCameraConfig> => Boolean(c && typeof c === 'object'))
+      .map((c, idx) => ({
+        id: typeof c.id === 'string' ? c.id : `ext-cam-${idx + 1}`,
+        name: typeof c.name === 'string' && c.name.trim() ? c.name : `Cámara Exterior ${idx + 1}`,
+        deviceId: typeof c.deviceId === 'string' ? c.deviceId : '',
+        deviceLabel: typeof c.deviceLabel === 'string' ? c.deviceLabel : undefined,
+        status: 'idle' as const,
+        activeInPublic: Boolean(c.activeInPublic),
+        createdAt: typeof c.createdAt === 'number' ? c.createdAt : Date.now(),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveExternalCameras(cameras: ExternalCameraConfig[]): void {
+  try {
+    // Persist ONLY metadata (id, name, deviceId, deviceLabel, activeInPublic) — NEVER streams
+    const sanitized = cameras.map((c) => ({
+      id: c.id,
+      name: c.name,
+      deviceId: c.deviceId,
+      deviceLabel: c.deviceLabel,
+      activeInPublic: Boolean(c.activeInPublic),
+      createdAt: c.createdAt,
+    }));
+    localStorage.setItem(STORAGE_KEYS.EXTERNAL_CAMERAS, JSON.stringify(sanitized));
+  } catch {
+    // Ignore quota errors
+  }
 }
 
 export function saveShowToLocal(show: Show): void {

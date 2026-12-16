@@ -7,8 +7,15 @@ interface AudienceCamPageProps {
   sessionCode: string;
 }
 
+interface DeviceOption {
+  deviceId: string;
+  label: string;
+}
+
 export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [devices, setDevices] = useState<DeviceOption[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
   const [camStatus, setCamStatus] = useState<
     'requesting' | 'ready' | 'connecting' | 'live' | 'error'
   >('requesting');
@@ -26,20 +33,45 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
     if (videoRef.current) videoRef.current.srcObject = null;
   }, []);
 
+  const refreshDeviceList = useCallback(async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const cams = list
+        .filter((d) => d.kind === 'videoinput')
+        .map((d, i) => ({
+          deviceId: d.deviceId,
+          label: d.label || `Cámara ${i + 1}`,
+        }));
+      setDevices(cams);
+    } catch {
+      // Ignore enumeration errors
+    }
+  }, []);
+
   const initCamera = useCallback(
-    async (mode: 'environment' | 'user') => {
+    async (mode: 'environment' | 'user', deviceId?: string) => {
       stopCamera();
       setCamStatus('requesting');
       setStatusLabel('Solicitando acceso a la cámara…');
       setErrorMsg(null);
       try {
+        const videoConstraints: MediaTrackConstraints = deviceId
+          ? {
+              deviceId: { exact: deviceId },
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+              frameRate: { ideal: 24, max: 24 },
+            }
+          : {
+              facingMode: { ideal: mode },
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+              frameRate: { ideal: 24, max: 24 },
+            };
+
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: mode },
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            frameRate: { ideal: 24, max: 24 },
-          },
+          video: videoConstraints,
           audio: false,
         });
         streamRef.current = stream;
@@ -49,31 +81,34 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
         }
         setCamStatus('ready');
         setStatusLabel('Listo para transmitir');
-      } catch {
+        await refreshDeviceList();
+      } catch (err) {
         setCamStatus('error');
         setStatusLabel('Cámara no disponible');
-        setErrorMsg('Permiso de cámara denegado.');
+        if (err instanceof DOMException && err.name === 'NotReadableError') {
+          setErrorMsg('La cámara está ocupada por otra aplicación.');
+        } else if (err instanceof DOMException && err.name === 'NotFoundError') {
+          setErrorMsg('No se ha detectado ninguna cámara disponible.');
+        } else {
+          setErrorMsg('Permiso de cámara denegado.');
+        }
       }
     },
-    [stopCamera],
+    [stopCamera, refreshDeviceList],
   );
 
   useEffect(() => {
     clientRef.current = new AudienceMobileClient();
-    void initCamera(facingMode);
+    void initCamera(facingMode, selectedDeviceId || undefined);
     return () => {
       clientRef.current?.disconnect();
       stopCamera();
     };
-  }, [initCamera, stopCamera, facingMode]);
+  }, [initCamera, stopCamera, facingMode, selectedDeviceId]);
 
-  const handleFlipCamera = async () => {
-    const next = facingMode === 'environment' ? 'user' : 'environment';
-    try {
-      setFacingMode(next);
-    } catch {
-      setErrorMsg('No se pudo cambiar de cámara en este dispositivo.');
-    }
+  const handleFlipCamera = () => {
+    setSelectedDeviceId('');
+    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
   };
 
   const handleToggleStream = async () => {
@@ -85,7 +120,7 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
       return;
     }
     if (!streamRef.current) {
-      await initCamera(facingMode);
+      await initCamera(facingMode, selectedDeviceId || undefined);
       if (!streamRef.current) return;
     }
     setErrorMsg(null);
@@ -145,7 +180,7 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
               <p className="text-xs font-medium text-[#F4F1EC]">{errorMsg}</p>
               <button
                 type="button"
-                onClick={() => void initCamera(facingMode)}
+                onClick={() => void initCamera(facingMode, selectedDeviceId || undefined)}
                 className="ds-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-4 py-2 text-xs font-bold uppercase tracking-[0.08em]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -157,13 +192,34 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
         <div className="flex items-center justify-between border-t border-white/12 bg-[#0D0D0F] px-3 py-2 text-[11px] text-[#A9A5A0]">
           <span className="ds-tabular">640×480 · 15–24 FPS · Solo vídeo</span>
           <span className="font-bold uppercase tracking-[0.08em] text-[#F4F1EC]">
-            {facingMode === 'environment' ? 'Cámara Trasera' : 'Cámara Frontal'}
+            {devices.find((d) => d.deviceId === selectedDeviceId)?.label ||
+              (facingMode === 'environment' ? 'Cámara Trasera' : 'Cámara Frontal')}
           </span>
         </div>
       </div>
 
-      {/* Action Controls (>= 44px touch targets) */}
+      {/* Multi-Camera Selector + Action Controls (>= 44px touch targets) */}
       <div className="w-full max-w-md space-y-2.5 pb-4">
+        {devices.length > 1 && (
+          <label className="block space-y-1">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A9A5A0]">
+              Seleccionar cámara activa ({devices.length} detectadas)
+            </span>
+            <select
+              value={selectedDeviceId}
+              onChange={(ev) => setSelectedDeviceId(ev.target.value)}
+              className="min-h-[44px] w-full rounded-[4px] border border-white/15 bg-[#151517] px-3 py-2 text-xs text-[#F4F1EC]"
+            >
+              <option value="">Automática ({facingMode === 'environment' ? 'Trasera' : 'Frontal'})</option>
+              {devices.map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         <button
           type="button"
           onClick={() => void handleToggleStream()}
@@ -179,7 +235,7 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
 
         <button
           type="button"
-          onClick={() => void handleFlipCamera()}
+          onClick={handleFlipCamera}
           className="ds-btn-secondary flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] text-xs font-bold uppercase tracking-[0.08em]"
         >
           <Camera className="h-4 w-4 text-[#FF2A1A]" aria-hidden="true" />
