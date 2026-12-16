@@ -76,6 +76,26 @@ export const GENERATOR_INDEX: Record<GeneratorId, number> = {
   swTunelHiperespacio: 72,
   swEstructuraHexagonal: 73,
   swTerminalDatos: 74,
+  swSaltoHiperespacio: 75,
+  swEstrellasWarp: 76,
+  swLaserCruzado: 77,
+  swTurbolaser: 78,
+  swImpactoEnergia: 79,
+  swExplosionAnillo: 80,
+  swMotoresImpulso: 81,
+  swEscudoOndulante: 82,
+  swReactorPulso: 83,
+  swRayoTractor: 84,
+  swDynBatallaEspacial: 85,
+  swAsteroides: 86,
+  swRadarSweep: 87,
+  swHologramaGlitch: 88,
+  swPanelesLuz: 89,
+  swHangarLuces: 90,
+  swReticulaObjetivo: 91,
+  swAlarmaEstroboscopica: 92,
+  swCanonIonico: 93,
+  swTunelWarp: 94,
 };
 
 export const POST_FX_INDEX: Record<PostFxId, number> = {
@@ -250,6 +270,10 @@ float sdPentagon(vec2 q, float r) {
 float hexDist(vec2 q) {
   q = abs(q);
   return max(q.x * 0.866025 + q.y * 0.5, q.y);
+}
+
+float swOutline(float d, float w) {
+  return 1.0 - smoothstep(w, w + 0.006, abs(d));
 }
 
 void main() {
@@ -898,6 +922,264 @@ void main() {
       float a = block * 0.55 + (1.0 - smoothstep(0.0, 0.006, abs(fract(suv.y * 30.0) - 0.5))) * 0.08;
       col = mix(swRed, swWhite, block * 0.3) * inten;
       alpha = a * scan;
+    }
+  } else if (u_genId >= 75 && u_genId <= 94) {
+    // starwars Dynamic Space Opera WebGL layers (transparent alpha)
+    vec3 swRed = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(1.0, 0.08, 0.035), u_colorShift), 0.0, 1.0)
+      : vec3(1.0, 0.08, 0.035);
+    vec3 swDeep = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(0.55, 0.02, 0.03), u_colorShift), 0.0, 1.0)
+      : vec3(0.55, 0.02, 0.03);
+    vec3 swAmber = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(1.0, 0.48, 0.08), u_colorShift), 0.0, 1.0)
+      : vec3(1.0, 0.48, 0.08);
+    vec3 swWhite = vec3(0.97, 0.95, 0.91);
+    vec3 swSteel = vec3(0.28, 0.31, 0.36);
+    vec3 swBlue = u_colorShift > 0.001
+      ? clamp(hueRotate(vec3(0.10, 0.45, 1.0), u_colorShift), 0.0, 1.0)
+      : vec3(0.10, 0.45, 1.0);
+    vec2 suv = (tuv - 0.5) / max(0.15, u_scale) + 0.5;
+    vec2 sp = (tuv - 0.5) * vec2(aspect, 1.0) / max(0.15, u_scale);
+
+    if (u_genId == 75) {
+      // 01_salto_hiperespacio
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float rays = abs(sin(a * (64.0 * dens) + sin(r * 6.0) * 0.3));
+      float streak = 1.0 - smoothstep(0.02, 0.12, rays);
+      float spd = fract(r * 5.0 - t * 3.5);
+      float dash = smoothstep(0.0, 0.15, spd) * smoothstep(0.85, 0.25, spd);
+      float core = exp(-r * 14.0) * (0.7 + 0.3 * sin(t * 5.0));
+      col = mix(swRed, swWhite, dash * 0.5 + core) * inten;
+      alpha = streak * dash * smoothstep(0.02, 0.2, r) * 0.9 + core;
+    } else if (u_genId == 76) {
+      // 02_estrellas_warp
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float lanes = floor(a * (90.0 * dens) / PI);
+      float h = hash21(vec2(lanes, 2.0));
+      float wt = fract(r * (2.0 + h * 3.0) - t * (1.0 + h));
+      float star = smoothstep(0.0, 0.03, wt) * smoothstep(0.12, 0.02, wt);
+      col = mix(swWhite, swRed, h * 0.25) * inten;
+      alpha = star * smoothstep(0.0, 0.08, r) * 0.9;
+    } else if (u_genId == 77) {
+      // 03_laser_cruzado
+      float a = 0.0;
+      for (int i = 0; i < 10; i++) {
+        float fi = float(i);
+        float y = 0.10 + fract(fi * 0.173) * 0.8;
+        float dir = mod(fi, 2.0) * 2.0 - 1.0;
+        float x = fract(t * (0.10 + fi * 0.012) + fi * 0.137) * 1.5 - 0.25;
+        float d = abs(suv.y - y - (suv.x - x) * 0.18 * dir);
+        float beam = 1.0 - smoothstep(0.0, 0.005, d);
+        float body = smoothstep(0.0, 0.10, suv.x) * smoothstep(1.0, 0.90, suv.x);
+        a = max(a, beam * body * 0.75);
+      }
+      col = mix(swRed, swWhite, 0.25) * inten;
+      alpha = a;
+    } else if (u_genId == 78) {
+      // 04_turbolaser
+      float a = 0.0;
+      for (int i = 0; i < 5; i++) {
+        float fi = float(i);
+        float x = 0.16 + fi * 0.17;
+        float lt = fract(t * (0.35 + fi * 0.05) + fi * 0.2);
+        float y = mix(1.1, -0.1, lt);
+        vec2 d = suv - vec2(x, y);
+        float core = 1.0 - smoothstep(0.0, 0.012, abs(d.x));
+        float tail = smoothstep(0.0, 0.14, d.y) * smoothstep(0.03, 0.0, d.y);
+        a = max(a, core * tail * 0.85);
+      }
+      col = mix(swRed, swWhite, 0.35) * inten;
+      alpha = a;
+    } else if (u_genId == 79) {
+      // 05_impacto_energia
+      float cycle = fract(t * 0.55);
+      vec2 c = vec2(sin(t * 0.7) * 0.22, cos(t * 0.5) * 0.16);
+      vec2 q = sp - c;
+      float r = length(q);
+      float core = exp(-r * 14.0) * (1.0 - cycle);
+      float ring = 1.0 - smoothstep(0.0, 0.012, abs(r - cycle * 0.55));
+      float rays = pow(abs(sin(atan(q.y, q.x) * (18.0 * dens) + t * 3.0)), 24.0) * exp(-r * 6.0);
+      col = mix(swAmber, swWhite, core) * inten;
+      alpha = core + ring * (1.0 - cycle) * 0.7 + rays * (1.0 - cycle) * 0.5;
+    } else if (u_genId == 80) {
+      // 06_explosion_anillo
+      float r = length(sp);
+      float et = fract(t * 0.45);
+      float ring = 1.0 - smoothstep(0.0, 0.018, abs(r - et * 0.65));
+      float secondary = 1.0 - smoothstep(0.0, 0.010, abs(r - et * 0.42));
+      float debris = pow(abs(sin(atan(sp.y, sp.x) * (28.0 * dens) + r * 40.0)), 18.0) * smoothstep(0.08, 0.4, r) * (1.0 - et);
+      float core = exp(-r * 12.0) * (1.0 - et);
+      col = mix(swRed, swWhite, core + debris * 0.3) * inten;
+      alpha = ring * (1.0 - et) * 0.8 + secondary * 0.4 + debris * 0.55 + core;
+    } else if (u_genId == 81) {
+      // 07_motores_impulso
+      vec2 mp = (suv - vec2(0.5, 0.1)) * vec2(aspect, 1.0);
+      float a = 0.0;
+      for (int i = 0; i < 7; i++) {
+        float fi = float(i);
+        float x = (fi - 3.0) * 0.055;
+        float flicker = 0.55 + 0.45 * sin(t * 18.0 + fi * 3.0);
+        float jet = exp(-abs(mp.x - x) * 60.0) * smoothstep(0.0, 0.08, mp.y) * smoothstep(0.55 + flicker * 0.15, 0.05, mp.y);
+        a = max(a, jet * flicker);
+      }
+      col = mix(swRed, swWhite, 0.35) * inten;
+      alpha = a * 0.8;
+    } else if (u_genId == 82) {
+      // 08_escudo_ondulante
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float ripple = sin(r * (60.0 * dens) - t * 7.0 + sin(a * 12.0) * 2.0) * 0.5 + 0.5;
+      float shell = smoothstep(0.0, 0.06, 0.44 - r) * smoothstep(0.0, 0.03, r - 0.28);
+      float line = 1.0 - smoothstep(0.0, 0.10, ripple);
+      float edge = 1.0 - smoothstep(0.0, 0.008, abs(r - 0.46));
+      col = mix(swRed, swWhite, line * 0.3) * inten;
+      alpha = line * shell * 0.45 + edge * 0.7;
+    } else if (u_genId == 83) {
+      // 09_reactor_pulso
+      float r = length(sp);
+      float rt = fract(t * 0.8);
+      float core = exp(-r * 11.0) * (0.7 + 0.3 * sin(t * 5.0));
+      float rings = abs(sin(r * (55.0 * dens) - t * 5.0));
+      float ringLine = 1.0 - smoothstep(0.0, 0.08, rings);
+      float mask = smoothstep(0.02, 0.15, r) * smoothstep(0.52, 0.28, r);
+      float pulse = 1.0 - smoothstep(0.0, 0.02, abs(r - rt * 0.55));
+      col = mix(swAmber, swWhite, core) * inten;
+      alpha = core + ringLine * mask * 0.55 + pulse * (1.0 - rt) * 0.35;
+    } else if (u_genId == 84) {
+      // 10_rayo_tractor
+      vec2 tp = (suv - vec2(0.5, 0.0)) * vec2(aspect, 1.0);
+      float cone = smoothstep(0.02, 0.08, tp.y) * smoothstep(0.55, 0.12, abs(tp.x) / max(0.10, tp.y * 0.5));
+      float scan = 0.5 + 0.5 * sin(tp.y * (90.0 * dens) - t * 8.0);
+      float bands = smoothstep(0.2, 0.8, scan);
+      float edge = smoothstep(0.0, 0.01, abs(abs(tp.x) - tp.y * 0.5));
+      col = mix(swBlue, swWhite, bands * 0.5) * inten;
+      alpha = cone * bands * 0.38 + edge * cone * 0.5;
+    } else if (u_genId == 85) {
+      // 11_batalla_espacial (dinámica)
+      float a = 0.0;
+      for (int i = 0; i < 8; i++) {
+        float fi = float(i);
+        float y = 0.08 + fract(fi * 0.13) * 0.84;
+        float dir = mod(fi, 2.0) * 2.0 - 1.0;
+        float x = fract(t * (0.08 + fi * 0.015) + fi * 0.21) * 1.6 - 0.3;
+        float d = abs(suv.y - y - (suv.x - x) * 0.16 * dir);
+        float beam = 1.0 - smoothstep(0.0, 0.004, d);
+        a = max(a, beam * 0.65);
+      }
+      for (int j = 0; j < 4; j++) {
+        float fj = float(j);
+        vec2 c = vec2(0.15 + fj * 0.23, 0.2 + 0.18 * sin(t * 0.5 + fj * 2.0));
+        float r = length(suv - c);
+        a = max(a, exp(-r * 20.0) * (0.5 + 0.5 * sin(t * 6.0 + fj)));
+      }
+      col = swRed * inten;
+      alpha = a;
+    } else if (u_genId == 86) {
+      // 12_asteroides
+      vec2 ap = suv * vec2(9.0, 6.0) * dens;
+      ap.x += t * 0.08;
+      vec2 cell = floor(ap);
+      vec2 f = fract(ap) - 0.5;
+      float h = hash21(cell);
+      float size = 0.10 + h * 0.14;
+      float d = length(f * (1.0 + 0.25 * sin(atan(f.y, f.x) * 5.0 + h * 10.0)));
+      float rock = 1.0 - smoothstep(size - 0.02, size, d);
+      float edge = swOutline(d - size, 0.008);
+      col = mix(swSteel, swRed, edge * 0.35) * inten;
+      alpha = (rock * 0.22 + edge * 0.55) * step(0.55, h);
+    } else if (u_genId == 87) {
+      // 13_radar_sweep
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float sweep = fract((a + PI) / (2.0 * PI) - t * 0.25);
+      float beam = smoothstep(0.96, 1.0, sweep) * smoothstep(0.45, 0.0, r);
+      float rings = 0.0;
+      for (int i = 1; i <= 4; i++) {
+        rings += swOutline(r - float(i) * 0.10, 0.0015) * 0.28;
+      }
+      float crossLine = swOutline(sp.x, 0.0015) + swOutline(sp.y, 0.0015);
+      float blip = exp(-length(sp - vec2(0.14, -0.08)) * 30.0) * (0.5 + 0.5 * sin(t * 5.0));
+      col = mix(swRed, swWhite, beam + blip) * inten;
+      alpha = beam * 0.55 + rings + crossLine * 0.18 + blip;
+    } else if (u_genId == 88) {
+      // 14_holograma_glitch
+      vec2 gp = suv;
+      float glitch = step(0.93, hash21(vec2(floor(t * 8.0), floor(gp.y * 20.0))));
+      gp.x += glitch * 0.012;
+      float gx = abs(fract(gp.x * (30.0 * dens)) - 0.5);
+      float gy = abs(fract(gp.y * (18.0 * dens)) - 0.5);
+      float grid = (1.0 - smoothstep(0.0, 0.025, gx)) + (1.0 - smoothstep(0.0, 0.025, gy));
+      float scan = 0.5 + 0.5 * sin(gp.y * 280.0 - t * 6.0);
+      float flicker = 0.8 + 0.2 * sin(t * 23.0);
+      col = mix(swRed, swWhite, glitch) * inten;
+      alpha = grid * 0.16 * scan * flicker + glitch * 0.045;
+    } else if (u_genId == 89) {
+      // 15_paneles_luz
+      vec2 pp = suv * vec2(14.0, 8.0) * dens;
+      vec2 cell = floor(pp);
+      vec2 f = fract(pp);
+      float h = hash21(cell);
+      float border = 1.0 - smoothstep(0.0, 0.025, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+      float glint = exp(-pow((suv.x - fract(t * 0.15)) * 18.0, 2.0)) * border;
+      col = mix(swSteel, swRed, h * 0.5) * inten;
+      alpha = border * 0.18 + glint * (0.4 + h * 0.4);
+    } else if (u_genId == 90) {
+      // 16_hangar_luces
+      float a = 0.0;
+      for (int i = 0; i < 10; i++) {
+        float fi = float(i);
+        float x = 0.08 + fi * 0.09;
+        float phase = fract(t * 0.8 - fi * 0.08);
+        float light = smoothstep(0.0, 0.04, phase) * smoothstep(0.25, 0.05, phase);
+        vec2 d = vec2(suv.x - x, suv.y - 0.18);
+        a = max(a, (1.0 - smoothstep(0.0, 0.015, length(d))) * light);
+      }
+      float rail = 1.0 - smoothstep(0.0, 0.008, abs(suv.y - 0.18));
+      a += rail * 0.25;
+      col = mix(swRed, swWhite, a * 0.5) * inten;
+      alpha = a;
+    } else if (u_genId == 91) {
+      // 17_reticula_objetivo
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float ring = swOutline(r - 0.20, 0.0022) + swOutline(r - 0.27, 0.0015) * 0.6;
+      float ticks = pow(abs(sin(a * (24.0 * dens) + t * 0.8)), 60.0) * step(0.20, r) * step(r, 0.26);
+      float crossLine = (1.0 - smoothstep(0.0, 0.002, abs(sp.x))) * step(r, 0.33) + (1.0 - smoothstep(0.0, 0.002, abs(sp.y))) * step(r, 0.33);
+      float lock = step(0.92, fract(t * 1.2)) * swOutline(r - 0.14, 0.002);
+      col = mix(swRed, swWhite, lock) * inten;
+      alpha = clamp(ring + ticks * 0.7 + crossLine * 0.35 + lock, 0.0, 1.0) * 0.9;
+    } else if (u_genId == 92) {
+      // 18_alarma_estroboscopica
+      float pulse = pow(abs(sin(t * 5.0)), 6.0);
+      float stripe = abs(fract((suv.x + suv.y) * (16.0 * dens)) - 0.5);
+      float line = 1.0 - smoothstep(0.16, 0.24, stripe);
+      float vignette = smoothstep(0.85, 0.15, length(suv - 0.5));
+      col = mix(swRed, swAmber, pulse) * inten;
+      alpha = line * vignette * 0.18 + pulse * vignette * 0.22;
+    } else if (u_genId == 93) {
+      // 19_canon_ionico
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float it = fract(t * 0.7);
+      float ring1 = 1.0 - smoothstep(0.0, 0.012, abs(r - it * 0.62));
+      float ring2 = 1.0 - smoothstep(0.0, 0.008, abs(r - fract(it + 0.35) * 0.62));
+      float arcs = pow(abs(sin(a * (16.0 * dens) + r * 30.0 + t * 4.0)), 26.0) * smoothstep(0.05, 0.3, r);
+      float core = exp(-r * 15.0) * (0.6 + 0.4 * sin(t * 9.0));
+      col = mix(swBlue, swWhite, core + arcs * 0.4) * inten;
+      alpha = ring1 * (1.0 - it) * 0.75 + ring2 * 0.35 + arcs * 0.5 + core;
+    } else {
+      // 20_tunel_warp (94)
+      float r = length(sp);
+      float a = atan(sp.y, sp.x);
+      float rings = abs(fract(r * (18.0 * dens) - t * 2.2) - 0.5);
+      float ring = 1.0 - smoothstep(0.0, 0.06, rings);
+      float spokes = pow(abs(sin(a * (24.0 * dens) + t * 0.5)), 14.0) * smoothstep(0.03, 0.3, r);
+      float spd = smoothstep(0.0, 0.05, r) * smoothstep(0.85, 0.2, r);
+      col = mix(swDeep, swWhite, ring * 0.65) * inten;
+      alpha = (ring * 0.5 + spokes * 0.45) * spd;
     }
   } else {
     // 40: background gradient layer

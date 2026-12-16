@@ -97,7 +97,28 @@ export type GeneratorId =
   | 'swHologramaTactico'
   | 'swTunelHiperespacio'
   | 'swEstructuraHexagonal'
-  | 'swTerminalDatos';
+  | 'swTerminalDatos'
+  // starwars dinámicas (20)
+  | 'swSaltoHiperespacio'
+  | 'swEstrellasWarp'
+  | 'swLaserCruzado'
+  | 'swTurbolaser'
+  | 'swImpactoEnergia'
+  | 'swExplosionAnillo'
+  | 'swMotoresImpulso'
+  | 'swEscudoOndulante'
+  | 'swReactorPulso'
+  | 'swRayoTractor'
+  | 'swDynBatallaEspacial'
+  | 'swAsteroides'
+  | 'swRadarSweep'
+  | 'swHologramaGlitch'
+  | 'swPanelesLuz'
+  | 'swHangarLuces'
+  | 'swReticulaObjetivo'
+  | 'swAlarmaEstroboscopica'
+  | 'swCanonIonico'
+  | 'swTunelWarp';
 
 export type PostFxId =
   | 'shapeMask'

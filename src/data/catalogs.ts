@@ -119,6 +119,27 @@ export const GENERATORS: GeneratorMeta[] = [
   { id: 'swTunelHiperespacio', label: 'Túnel de Hiperespacio', category: 'starwars', gpu: 'GPU Bajo', description: 'Vórtice radial de anillos y radios luminosos a velocidad luz.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'swEstructuraHexagonal', label: 'Estructura Hexagonal', category: 'starwars', gpu: 'GPU Bajo', description: 'Blindaje en panal hexagonal metálico con celdas activas.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'swTerminalDatos', label: 'Terminal de Datos', category: 'starwars', gpu: 'GPU Bajo', description: 'Matriz de bloques de telemetría con barrido CRT.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  // starwars dinámicas (20)
+  { id: 'swSaltoHiperespacio', label: 'Salto a Hiperespacio', category: 'starwars', gpu: 'GPU Bajo', description: 'Aceleración radial a velocidad luz con núcleo brillante pulsante.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swEstrellasWarp', label: 'Estrellas Warp', category: 'starwars', gpu: 'GPU Bajo', description: 'Estrellas en carriles radiales disparadas hacia el espectador.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swLaserCruzado', label: 'Láser Cruzado', category: 'starwars', gpu: 'GPU Bajo', description: 'Diez haces láser cruzados en movimiento continuo.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swTurbolaser', label: 'Turboláser', category: 'starwars', gpu: 'GPU Bajo', description: 'Descargas verticales de batería turboláser en ráfaga.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swImpactoEnergia', label: 'Impacto de Energía', category: 'starwars', gpu: 'GPU Bajo', description: 'Onda expansiva con núcleo ámbar-blanco y destellos radiales móviles.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swExplosionAnillo', label: 'Explosión con Anillo', category: 'starwars', gpu: 'GPU Bajo', description: 'Doble onda expansiva concéntrica con fragmentos radiales.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swMotoresImpulso', label: 'Motores de Impulso', category: 'starwars', gpu: 'GPU Bajo', description: 'Siete propulsores de plasma con parpadeo térmico ascendente.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swEscudoOndulante', label: 'Escudo Ondulante', category: 'starwars', gpu: 'GPU Bajo', description: 'Cúpula de escudo energético con ondas concéntricas vivas.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swReactorPulso', label: 'Reactor con Pulso', category: 'starwars', gpu: 'GPU Bajo', description: 'Núcleo de reactor animado con anillos y pulso radial periódico.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swRayoTractor', label: 'Rayo Tractor', category: 'starwars', gpu: 'GPU Bajo', description: 'Cono tractor azul-blanco con bandas ascendentes de atracción.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swDynBatallaEspacial', label: 'Batalla Espacial (Dinámica)', category: 'starwars', gpu: 'GPU Bajo', description: 'Combate espacial con trazadores láser cruzados y destellos de impacto.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swAsteroides', label: 'Asteroides a la Deriva', category: 'starwars', gpu: 'GPU Bajo', description: 'Campo de rocas irregulares en desplazamiento horizontal continuo.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swRadarSweep', label: 'Radar con Barrido', category: 'starwars', gpu: 'GPU Bajo', description: 'Escáner táctico giratorio con anillos, cruceta y señal de blanco.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swHologramaGlitch', label: 'Holograma con Glitch', category: 'starwars', gpu: 'GPU Bajo', description: 'Retícula holográfica con scanlines, parpadeo y desgarros digitales.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swPanelesLuz', label: 'Paneles con Barrido de Luz', category: 'starwars', gpu: 'GPU Bajo', description: 'Mamparos metálicos recorridos por un reflejo luminoso en barrido.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swHangarLuces', label: 'Luces de Hangar', category: 'starwars', gpu: 'GPU Bajo', description: 'Balizas secuenciales de pista de aterrizaje sobre raíl luminoso.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swReticulaObjetivo', label: 'Retícula de Objetivo', category: 'starwars', gpu: 'GPU Bajo', description: 'Mira de fijación de disparo con marcas giratorias y pulso de bloqueo.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swAlarmaEstroboscopica', label: 'Alarma Estroboscópica', category: 'starwars', gpu: 'GPU Bajo', description: 'Destello de emergencia rojo-ámbar sobre franjas diagonales.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swCanonIonico', label: 'Cañón Iónico', category: 'starwars', gpu: 'GPU Bajo', description: 'Descarga iónica azul-blanca con arcos eléctricos y doble anillo.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+  { id: 'swTunelWarp', label: 'Túnel Warp', category: 'starwars', gpu: 'GPU Bajo', description: 'Túnel hiperespacial de alta velocidad con anillos y radios giratorios.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
 ];
 
 export const GENERATOR_MAP: Record<GeneratorId, GeneratorMeta> = Object.fromEntries(
