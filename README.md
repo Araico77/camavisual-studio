@@ -13,7 +13,7 @@ Consola web de visuales en tiempo real con compositor **WebGL2/WebGL1 multi-pasa
 
 - **Frontend:** React 19, TypeScript (modo estricto), Vite 6, Tailwind CSS v4, Lucide Icons
 - **Tipografía:** Roboto Condensed (`300–800` + itálica, variante tabular para telemetría)
-- **Motor Gráfico y Multimedia:** WebGL2/WebGL1 FBO multi-pass (49 generadores, 22 Post-FX, 12 blend modes, 12 transiciones, editor GLSL custom), Web Audio API, Web MIDI API, MediaRecorder `.mp4`, BroadcastChannel
+- **Motor Gráfico y Multimedia:** WebGL2/WebGL1 FBO multi-pass (**283** generadores en 11 categorías, sistema global de apariencia con degradados y borde rectangular SDF, 22 Post-FX, 12 blend modes, 12 transiciones, editor GLSL custom, malla libre de homografía 4 puntos, polígonos 3–64 lados, 6 modos 3D), Web Audio API, Web MIDI API, MediaRecorder `.mp4`, BroadcastChannel
 - **Integraciones Runtime (carga diferida):** `@mediapipe/tasks-vision` (gestos), `peerjs` (WebRTC Cámara del Público), `qrcode`
 - **Persistencia local:** `localStorage` + `IndexedDB` (`camavisual_library_v1`)
 - **Escritorio opcional:** Electron + `electron-builder` (portable `.exe` Windows x64)
@@ -82,6 +82,55 @@ La aplicación es **100% client-side** y no requiere secretos ni credenciales. T
 | `VITE_MEDIAPIPE_WASM_URL` | CDN oficial `@mediapipe/tasks-vision@0.10.18` | Ruta alternativa de WASM de MediaPipe |
 | `VITE_MEDIAPIPE_GESTURE_MODEL_URL` | Modelo oficial Google Cloud Storage | Ruta alternativa del modelo de gestos |
 | `VITE_PEER_PREFIX` | `camavisual-` | Prefijo de sala PeerJS para `Cámara del Público` |
+
+## Sistema global de apariencia (`apariencia`), `layers.json` y `webgl-layer.js`
+
+Todas las **283 capas WebGL** del catálogo (en las 11 categorías: *Geometría y Líneas*, *Fractales*, *Audio y Ondas*, *Atmósfera y Orgánico*, *Cámaras, Media y Custom*, *ikasNOVA*, *starwars*, *Muse*, *60s & 70s*, *Meteorología* y *Focos*) admiten personalización de color en tiempo de ejecución sin recompilar shaders y conservando la transparencia alfa y el aspecto original por defecto (`modoColor: "original"`, `borde.activo: false`).
+
+### Propiedades del bloque `apariencia` (`public/layers.json`)
+
+| Propiedad | Tipo / Rango | Por defecto | Descripción |
+|---|---|---|---|
+| `modoColor` | `"original" \| "solido" \| "degradadoLineal" \| "degradadoRadial" \| "tinte"` | `"original"` | Modo global de color aplicado mediante `aplicarColorCapa(colorOriginal, uv)` |
+| `colorA` | HEX (`#RGB` / `#RRGGBB`) | Color dominante | Color principal de la capa |
+| `colorB` | HEX (`#RGB` / `#RRGGBB`) | Color secundario | Segundo color para degradados lineal, radial o tinte de luminancia |
+| `anguloDegradado` | `0–360°` | `0` | Dirección del degradado lineal u orientación del foco radial |
+| `mezclaDegradado` | `0–1` (`0–100 %`) | `0` | Factor de transición del degradado o curva de tinte |
+| `intensidadColor` | `0–2` (`0–200 %`) | `1` | Intensidad cromática sin alterar el canal alfa |
+| `geometria` | `"rectangular" \| "cuadrada" \| "circular" \| "lineal" \| "puntual" \| "organica"` | Según capa | Geometría declarada de la capa |
+| `borde.soportado` | `boolean` | `true` solo si rectangular/cuadrada | Habilita controles y renderizado del borde SDF (`sdBox`) |
+| `borde.activo` | `boolean` | `false` | Activa/desactiva el marco rectangular |
+| `borde.grosor` | `0–40 px` | `0` | Grosor del núcleo del borde en píxeles |
+| `borde.color` | HEX | `colorA` | Color del marco y halo |
+| `borde.brillo` | `0–1` (`0–100 %`) | `0` | Intensidad del halo exterior gaussiano aditivo |
+| `borde.radio` | `0–60 px` | `0` | Radio de esquinas redondeadas en píxeles |
+| `borde.suavizado` | `0–10 px` | `1` | Antialiasing interior y exterior |
+| `borde.opacidad` | `0–1` (`0–100 %`) | `1` | Opacidad total del borde y halo |
+
+### Uniforms GLSL ES 1.00 globales
+
+Todos los shaders del catálogo reciben, además de `uTime` y `uResolution`:
+`uColorA`, `uColorB`, `uModoColor`, `uAnguloDegradado`, `uMezclaDegradado`, `uIntensidadColor`, `uBordeActivo`, `uBordeColor`, `uBordeGrosor`, `uBordeBrillo`, `uBordeRadio`, `uBordeSuavizado`, `uBordeOpacidad` y `uBordeRect`.
+
+### API pública de `public/webgl-layer.js` y demo compartida (`public/demo.html`)
+
+Tanto `WowWebGLLayer` (capa individual) como `WowSharedWebGLRenderer.createLayerHandle()` (un único contexto WebGL1 compartido) exponen la misma API:
+
+```js
+layer
+  .setColorA('#ff2a1a')
+  .setColorB('#00f5ff')
+  .setModoColor('degradadoLineal')
+  .setDegradado({ tipo: 'degradadoLineal', angulo: 45, mezcla: 0.65 })
+  .setIntensidadColor(1.2)
+  .setBorde({ activo: true, grosor: 6, color: '#ff2a1a', brillo: 0.7, radio: 14, suavizado: 1.5, opacidad: 0.95 });
+
+const estado = layer.getApariencia();
+layer.resetApariencia();
+```
+
+- Demo interactiva standalone: https://araico77.github.io/camavisual-studio/demo.html
+- Catálogo JSON completo (`283` capas): https://araico77.github.io/camavisual-studio/layers.json
 
 ## Despliegue automático en GitHub Pages
 

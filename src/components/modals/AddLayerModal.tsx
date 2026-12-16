@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Monitor,
+  Palette,
   Play,
   Plus,
   RefreshCw,
@@ -22,11 +23,22 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import type { GeneratorCategory, GeneratorId, GpuTier } from '../../types/visuals';
-import { GENERATOR_CATEGORIES, GENERATORS } from '../../data/catalogs';
-import { createId } from '../../data/defaultShow';
+import type {
+  AudioMetrics,
+  GeneratorCategory,
+  GeneratorId,
+  GpuTier,
+  HandMetrics,
+  LayerApariencia,
+  Scene,
+} from '../../types/visuals';
+import { GENERATOR_CATEGORIES, GENERATOR_MAP, GENERATORS } from '../../data/catalogs';
+import { createId, createLayer } from '../../data/defaultShow';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { assetUrl } from '../../utils/assetUrl';
+import { createDefaultAparienciaForGenerator } from '../../utils/apariencia';
+import { WebGLCanvas } from '../WebGLCanvas';
+import { AparienciaPanel } from '../inspector/AparienciaPanel';
 import {
   generateCategoryRepresentativePreviews,
   generatePreviewsForIds,
@@ -44,7 +56,7 @@ interface AddLayerModalProps {
   favorites: GeneratorId[];
   uploadedAssets: UploadedLayerAsset[];
   onToggleFavorite: (id: GeneratorId) => void;
-  onSelectGenerator: (id: GeneratorId) => void;
+  onSelectGenerator: (id: GeneratorId, apariencia?: LayerApariencia) => void;
   onAddUploadedAsset: (asset: UploadedLayerAsset) => void;
   onUpdateUploadedAsset: (id: string, patch: Partial<UploadedLayerAsset>) => void;
   onReplaceUploadedAsset: (id: string, nextAsset: UploadedLayerAsset) => void;
@@ -145,6 +157,53 @@ export function AddLayerModal({
     getCachedGeneratorPreviews(),
   );
 
+  // Live Apariencia Configurator inside "Añadir Capa Visual" (all categories)
+  const [configuringGenId, setConfiguringGenId] = useState<GeneratorId | null>(null);
+  const [draftApariencia, setDraftApariencia] = useState<LayerApariencia | undefined>(undefined);
+  const previewAudioRef = useRef<AudioMetrics>({
+    volume: 0.65,
+    bass: 0.72,
+    mid: 0.55,
+    treble: 0.45,
+    beat: 0.6,
+    bins: new Uint8Array(128).fill(96),
+    waveform: new Uint8Array(128).fill(140),
+    source: 'demo',
+  });
+  const previewHandRef = useRef<HandMetrics>({
+    detected: false,
+    gesture: 'None',
+    x: 0.5,
+    y: 0.5,
+    pinch: 0,
+  });
+  const previewMidiRef = useRef<Record<number, number>>({});
+
+  const previewScene = useMemo<Scene | null>(() => {
+    if (!configuringGenId) return null;
+    const meta = GENERATOR_MAP[configuringGenId];
+    const layer = createLayer(configuringGenId, {
+      apariencia:
+        draftApariencia ??
+        createDefaultAparienciaForGenerator(
+          configuringGenId,
+          meta?.category ?? 'Geometría y Líneas',
+          meta?.label ?? configuringGenId,
+        ),
+    });
+    return {
+      id: `modal-preview-${configuringGenId}`,
+      name: meta?.label ?? configuringGenId,
+      audioEnabled: true,
+      autoAdvanceSec: 0,
+      transitionSec: 0,
+      transitionType: 'cut',
+      background: { mode: 'radial', color1: '#15080A', color2: '#070707' },
+      impact: { bloom: 0, flash: 0, punch: 0 },
+      layers: [layer],
+    };
+  }, [configuringGenId, draftApariencia]);
+
   // Staged file before confirming upload
   const [stagedAsset, setStagedAsset] = useState<UploadedLayerAsset | null>(null);
   const [stagingLoading, setStagingLoading] = useState(false);
@@ -167,6 +226,8 @@ export function AddLayerModal({
       setStagedAsset(null);
     }
     setPlayingVideoIds({});
+    setConfiguringGenId(null);
+    setDraftApariencia(undefined);
     onClose();
   };
 
@@ -645,6 +706,76 @@ export function AddLayerModal({
 
         {/* Scrollable Content */}
         <div className="cv-scroll flex-1 space-y-4 overflow-y-auto p-4">
+          {/* Interactive Appearance Configurator Panel for ANY layer in ANY category */}
+          {configuringGenId && previewScene && (
+            <section
+              aria-label="Configurador de apariencia de capa"
+              className="rounded-[4px] border border-[#FF2A1A] bg-[#0D0D0F] p-3 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <div>
+                  <span className="block text-[9px] font-bold uppercase tracking-[0.16em] text-[#FF2A1A]">
+                    CONFIGURAR ANTES DE INSERTAR · {GENERATOR_MAP[configuringGenId]?.category}
+                  </span>
+                  <h3 className="text-sm font-extrabold uppercase text-[#F4F1EC]">
+                    {GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectGenerator(configuringGenId, draftApariencia);
+                      handleCloseModal();
+                    }}
+                    className="ds-btn-primary inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.06em]"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Insertar capa con esta apariencia</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfiguringGenId(null);
+                      setDraftApariencia(undefined);
+                    }}
+                    className="ds-btn-secondary rounded-[3px] px-2.5 py-1.5 text-xs font-bold uppercase"
+                  >
+                    Cerrar panel
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 items-start">
+                <div className="lg:col-span-5">
+                  <WebGLCanvas
+                    sceneA={previewScene}
+                    aspectRatio="16:9"
+                    resolutionScale={0.75}
+                    bpm={124}
+                    audioReactivity={0.5}
+                    masterOpacity={1}
+                    blackout={false}
+                    audioRef={previewAudioRef}
+                    handRef={previewHandRef}
+                    midiRef={previewMidiRef}
+                    label={`Previsualización en vivo de ${GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId}`}
+                  />
+                </div>
+                <div className="lg:col-span-7">
+                  <AparienciaPanel
+                    generatorId={configuringGenId}
+                    category={GENERATOR_MAP[configuringGenId]?.category ?? 'Geometría y Líneas'}
+                    layerLabel={GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId}
+                    value={draftApariencia}
+                    onChange={setDraftApariencia}
+                    compact
+                  />
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Immediate Pre-Upload Preview Panel (before confirming) */}
           {(stagingLoading || stagedAsset) && (
             <section
@@ -908,28 +1039,49 @@ export function AddLayerModal({
                         >
                           {gen.gpu}
                         </span>
-                        <button
-                          type="button"
-                          onClick={(ev) => {
-                            ev.stopPropagation();
-                            onToggleFavorite(gen.id);
-                          }}
-                          aria-label={
-                            isFav
-                              ? `Quitar ${gen.label} de favoritos`
-                              : `Añadir ${gen.label} a favoritos`
-                          }
-                          className={`absolute top-1.5 right-1.5 rounded-[2px] bg-[#070707]/80 p-1 transition-colors ${
-                            isFav
-                              ? 'text-[#FFB020]'
-                              : 'text-[#A9A5A0] hover:text-[#FFB020]'
-                          }`}
-                        >
-                          <Star
-                            className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`}
-                            aria-hidden="true"
-                          />
-                        </button>
+                        <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              setConfiguringGenId(gen.id);
+                              setDraftApariencia(
+                                createDefaultAparienciaForGenerator(gen.id, gen.category, gen.label),
+                              );
+                            }}
+                            aria-label={`Configurar apariencia de ${gen.label}`}
+                            title="Configurar color, degradado y borde"
+                            className={`rounded-[2px] bg-[#070707]/85 p-1 transition-colors ${
+                              configuringGenId === gen.id
+                                ? 'text-[#FF2A1A] ring-1 ring-[#FF2A1A]'
+                                : 'text-[#F4F1EC] hover:text-[#FF2A1A]'
+                            }`}
+                          >
+                            <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onToggleFavorite(gen.id);
+                            }}
+                            aria-label={
+                              isFav
+                                ? `Quitar ${gen.label} de favoritos`
+                                : `Añadir ${gen.label} a favoritos`
+                            }
+                            className={`rounded-[2px] bg-[#070707]/85 p-1 transition-colors ${
+                              isFav
+                                ? 'text-[#FFB020]'
+                                : 'text-[#A9A5A0] hover:text-[#FFB020]'
+                            }`}
+                          >
+                            <Star
+                              className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="flex flex-1 flex-col justify-between p-2.5">

@@ -38,6 +38,7 @@ import { useModalA11y } from '../hooks/useModalA11y';
 import { getDefaultQuad } from '../utils/homography';
 import { PolygonInspectorSection } from './inspector/PolygonInspectorSection';
 import { Object3DInspectorSection } from './inspector/Object3DInspectorSection';
+import { AparienciaPanel } from './inspector/AparienciaPanel';
 
 interface LayerEditorDrawerProps {
   layer: Layer | null;
@@ -266,6 +267,14 @@ export function LayerEditorDrawer({
         <div className="cv-scroll flex-1 space-y-4 overflow-y-auto p-4">
           {tab === 'params' && (
             <>
+              <AparienciaPanel
+                generatorId={layer.generator}
+                category={genMeta?.category ?? 'Geometría y Líneas'}
+                layerLabel={layer.name}
+                value={layer.apariencia}
+                onChange={(apariencia) => onUpdateLayer({ apariencia })}
+              />
+
               {layer.generator === 'polygon' && (
                 <PolygonInspectorSection
                   config={layer.polygonConfig}

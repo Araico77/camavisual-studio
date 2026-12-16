@@ -322,6 +322,43 @@ export interface PostFxInstance {
   paramB: number; // 0..1
 }
 
+export type ColorMode =
+  | 'original'
+  | 'solido'
+  | 'degradadoLineal'
+  | 'degradadoRadial'
+  | 'tinte';
+
+export type LayerGeometryKind =
+  | 'rectangular'
+  | 'cuadrada'
+  | 'circular'
+  | 'lineal'
+  | 'puntual'
+  | 'organica';
+
+export interface LayerBorderConfig {
+  soportado: boolean;
+  activo: boolean;
+  grosor: number; // 0..40 px
+  color: string; // HEX
+  brillo: number; // 0..1 (0..100%)
+  radio: number; // 0..60 px
+  suavizado: number; // 0..10 px
+  opacidad: number; // 0..1 (0..100%)
+}
+
+export interface LayerApariencia {
+  modoColor: ColorMode;
+  colorA: string;
+  colorB: string;
+  anguloDegradado: number; // 0..360 deg
+  mezclaDegradado: number; // 0..1 (0..100%)
+  intensidadColor: number; // 0..2 (0..200%)
+  geometria: LayerGeometryKind;
+  borde: LayerBorderConfig;
+}
+
 export interface Layer {
   id: string;
   name: string;
@@ -346,6 +383,7 @@ export interface Layer {
   textConfig?: TextLayerConfig;
   polygonConfig?: PolygonConfig;
   object3dConfig?: Object3DConfig;
+  apariencia?: LayerApariencia;
   customGlsl?: string;
   mediaUrl?: string;
   videoUrl?: string;
@@ -529,6 +567,7 @@ export interface GeneratorMeta {
   gpu: GpuTier;
   description: string;
   defaultParams: Layer['params'];
+  apariencia?: LayerApariencia;
 }
 
 export interface PostFxMeta {

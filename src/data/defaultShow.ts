@@ -12,6 +12,7 @@ import type {
 } from '../types/visuals';
 import { DEFAULT_CUSTOM_GLSL, GENERATOR_MAP, GENERATORS, LAYER_PALETTE_PRESETS, POST_FX_LIST, SCENE_TRANSITIONS, SONG_MASTER_PALETTES } from './catalogs';
 import { SHADER_PACK_MAP } from './shaderPacks';
+import { createDefaultAparienciaForGenerator } from '../utils/apariencia';
 import { createDefaultPolygonConfig } from '../engine/polygonRenderer';
 import { createDefaultObject3DConfig } from '../engine/mesh3dRenderer';
 
@@ -85,6 +86,11 @@ export function createLayer(
       : {}),
     ...(generator === 'polygon' ? { polygonConfig: createDefaultPolygonConfig() } : {}),
     ...(generator === 'object3d' ? { object3dConfig: createDefaultObject3DConfig() } : {}),
+    apariencia: createDefaultAparienciaForGenerator(
+      generator,
+      meta?.category ?? pack?.category ?? 'Geometría y Líneas',
+      meta?.label ?? pack?.label ?? generator,
+    ),
     ...(generator === 'custom' ? { customGlsl: DEFAULT_CUSTOM_GLSL } : {}),
     ...overrides,
   };

@@ -20,6 +20,7 @@ import type {
   GestureConfig,
   HandMetrics,
   Layer,
+  LayerApariencia,
   LayerTransform,
   MediaBlobRecord,
   PostFxId,
@@ -1042,10 +1043,11 @@ export function MainWorkspace() {
     [commitShow, editingScene.id],
   );
 
-  const handleAddLayer = (generator: GeneratorId) => {
-    const layer = createLayer(generator);
+  const handleAddLayer = (generator: GeneratorId, apariencia?: LayerApariencia) => {
+    const layer = createLayer(generator, apariencia ? { apariencia } : undefined);
     mutateEditingLayers((layers) => [layer, ...layers]);
     setSelectedLayerId(layer.id);
+    setSelectedLayerIds([layer.id]);
     announce(`Capa añadida: ${layer.name}`);
   };
 

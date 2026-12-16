@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wow! Studio · Demo de Apariencia Global (WebGL1)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        font-family: 'Roboto Condensed', sans-serif;
+        background: #070707;
+        color: #f4f1ec;
+        padding: 20px;
+      }
+      .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+      header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; }
+      h1 { margin: 0; font-size: 20px; text-transform: uppercase; letter-spacing: 0.04em; }
+      .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+      @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+      .panel { background: #0d0d0f; border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 14px; }
+      canvas { width: 100%; aspect-ratio: 16 / 9; background: radial-gradient(circle, #18070a, #070707); border: 1px solid #a80d12; border-radius: 4px; display: block; }
+      label { display: block; margin-bottom: 10px; font-size: 12px; color: #a9a5a0; text-transform: uppercase; letter-spacing: 0.08em; }
+      select, input[type='range'], input[type='color'] { width: 100%; margin-top: 4px; background: #151517; color: #f4f1ec; border: 1px solid rgba(255,255,255,0.15); border-radius: 3px; padding: 5px; font-family: inherit; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      button { background: #a80d12; color: #fff; border: 1px solid #ff2a1a; border-radius: 3px; padding: 7px 12px; font-family: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; }
+      .notice { font-size: 12px; color: #a9a5a0; padding: 8px; border: 1px dashed rgba(255,255,255,0.15); border-radius: 3px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>Wow! Studio · Demo API de Apariencia (layers.json + webgl-layer.js)</h1>
+        <a href="./" style="color:#ff2a1a;font-weight:700;text-decoration:none;">← Abrir Studio completo</a>
+      </header>
+      <div class="grid">
+        <div class="panel">
+          <canvas id="stage" width="640" height="360" aria-label="Demo WebGL1 compartida"></canvas>
+          <p id="meta" style="font-size:12px;color:#a9a5a0;margin-top:8px;"></p>
+        </div>
+        <div class="panel">
+          <label>Categoría <select id="catSel"></select></label>
+          <label>Capa del catálogo <select id="layerSel"></select></label>
+          <div class="row">
+            <label>Color principal <input id="colorA" type="color" value="#ff2a1a" /></label>
+            <label>Color secundario <input id="colorB" type="color" value="#00f5ff" /></label>
+          </div>
+          <label>Modo de color
+            <select id="modoColor">
+              <option value="original">Original</option>
+              <option value="solido">Sólido</option>
+              <option value="degradadoLineal">Degradado lineal</option>
+              <option value="degradadoRadial">Degradado radial</option>
+              <option value="tinte">Tinte</option>
+            </select>
+          </label>
+          <div class="row">
+            <label>Ángulo (0–360°) <input id="angulo" type="range" min="0" max="360" value="0" /></label>
+            <label>Mezcla (0–100 %) <input id="mezcla" type="range" min="0" max="100" value="50" /></label>
+          </div>
+          <label>Intensidad color (0–200 %) <input id="intensidad" type="range" min="0" max="200" value="100" /></label>
+          <div id="borderBox"></div>
+          <button id="resetBtn" type="button" style="margin-top:8px;">Restablecer apariencia</button>
+        </div>
+      </div>
+    </div>
+    <script src="./webgl-layer.js"></script>
+    <script>
+      const DEMO_FRAG = `
+        precision highp float;
+        uniform float uTime;
+        uniform vec2 uResolution;
+        void main(){
+          vec2 uv = (gl_FragCoord.xy * 2.0 - uResolution) / min(uResolution.x, uResolution.y);
+          float w = 0.5 + 0.5 * sin(uv.x * 6.0 + uTime * 1.4) * cos(uv.y * 5.0 - uTime * 1.1);
+          float ring = smoothstep(0.18, 0.0, abs(length(uv) - 0.52 - 0.08 * sin(uTime)));
+          vec3 col = mix(vec3(0.65, 0.05, 0.07), vec3(1.0, 0.165, 0.102), w) + vec3(0.95, 0.94, 0.92) * ring;
+          float a = clamp(0.28 + w * 0.42 + ring * 0.85, 0.0, 1.0);
+          gl_FragColor = vec4(col, a);
+        }
+      `;
+      (async function () {
+        const res = await fetch('./layers.json');
+        const layers = await res.json();
+        const canvas = document.getElementById('stage');
+        const renderer = new window.WowSharedWebGLRenderer(canvas);
+        const catSel = document.getElementById('catSel');
+        const layerSel = document.getElementById('layerSel');
+        const borderBox = document.getElementById('borderBox');
+        const meta = document.getElementById('meta');
+        const cats = Array.from(new Set(layers.map((l) => l.categoria)));
+        cats.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = c + ' (' + layers.filter((l) => l.categoria === c).length + ')';
+          catSel.appendChild(opt);
+        });
+
+        let handle = null;
+        function populateLayers() {
+          layerSel.innerHTML = '';
+          layers.filter((l) => l.categoria === catSel.value).forEach((l) => {
+            const opt = document.createElement('option');
+            opt.value = l.id;
+            opt.textContent = l.nombre + ' [' + l.apariencia.geometria + ']';
+            layerSel.appendChild(opt);
+          });
+          selectLayer();
+        }
+        function renderBorderControls() {
+          const ap = handle.getApariencia();
+          if (!ap.borde.soportado) {
+            borderBox.innerHTML = '<div class="notice">Esta capa no admite marco rectangular</div>';
+            return;
+          }
+          borderBox.innerHTML = `
+            <label><input id="bActivo" type="checkbox" ${ap.borde.activo ? 'checked' : ''} style="width:auto;" /> Borde rectangular</label>
+            <div class="row">
+              <label>Grosor (0–40 px) <input id="bGrosor" type="range" min="0" max="40" value="${ap.borde.grosor}" /></label>
+              <label>Color borde <input id="bColor" type="color" value="${ap.borde.color}" /></label>
+            </div>
+            <div class="row">
+              <label>Brillo (0–100 %) <input id="bBrillo" type="range" min="0" max="100" value="${Math.round(ap.borde.brillo * 100)}" /></label>
+              <label>Radio (0–60 px) <input id="bRadio" type="range" min="0" max="60" value="${ap.borde.radio}" /></label>
+            </div>
+            <div class="row">
+              <label>Suavizado (0–10 px) <input id="bSuavizado" type="range" min="0" max="10" value="${ap.borde.suavizado}" /></label>
+              <label>Opacidad (0–100 %) <input id="bOpacidad" type="range" min="0" max="100" value="${Math.round(ap.borde.opacidad * 100)}" /></label>
+            </div>
+          `;
+          const syncB = () => handle.setBorde({
+            activo: document.getElementById('bActivo').checked,
+            grosor: Number(document.getElementById('bGrosor').value),
+            color: document.getElementById('bColor').value,
+            brillo: Number(document.getElementById('bBrillo').value) / 100,
+            radio: Number(document.getElementById('bRadio').value),
+            suavizado: Number(document.getElementById('bSuavizado').value),
+            opacidad: Number(document.getElementById('bOpacidad').value) / 100
+          });
+          ['bActivo', 'bGrosor', 'bColor', 'bBrillo', 'bRadio', 'bSuavizado', 'bOpacidad'].forEach((id) =>
+            document.getElementById(id).addEventListener('input', syncB)
+          );
+        }
+        function selectLayer() {
+          const def = layers.find((l) => l.id === layerSel.value) || layers[0];
+          handle = renderer.createLayerHandle(def, DEMO_FRAG);
+          const ap = handle.getApariencia();
+          document.getElementById('colorA').value = ap.colorA;
+          document.getElementById('colorB').value = ap.colorB;
+          document.getElementById('modoColor').value = ap.modoColor;
+          document.getElementById('angulo').value = ap.anguloDegradado;
+          document.getElementById('mezcla').value = Math.round(ap.mezclaDegradado * 100);
+          document.getElementById('intensidad').value = Math.round(ap.intensidadColor * 100);
+          meta.textContent = def.nombre + ' · Categoría: ' + def.categoria + ' · Geometría: ' + ap.geometria + ' · Borde: ' + (ap.borde.soportado ? 'Sí' : 'No');
+          renderBorderControls();
+        }
+
+        catSel.addEventListener('change', populateLayers);
+        layerSel.addEventListener('change', selectLayer);
+        document.getElementById('colorA').addEventListener('input', (e) => handle && handle.setColorA(e.target.value));
+        document.getElementById('colorB').addEventListener('input', (e) => handle && handle.setColorB(e.target.value));
+        document.getElementById('modoColor').addEventListener('change', (e) => handle && handle.setModoColor(e.target.value));
+        document.getElementById('angulo').addEventListener('input', (e) => handle && handle.setDegradado({ angulo: Number(e.target.value) }));
+        document.getElementById('mezcla').addEventListener('input', (e) => handle && handle.setDegradado({ mezcla: Number(e.target.value) / 100 }));
+        document.getElementById('intensidad').addEventListener('input', (e) => handle && handle.setIntensidadColor(Number(e.target.value) / 100));
+        document.getElementById('resetBtn').addEventListener('click', () => {
+          if (!handle) return;
+          handle.resetApariencia();
+          selectLayer();
+        });
+
+        populateLayers();
+        const start = performance.now();
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function loop(now) {
+          if (handle) handle.render(reduced ? 1.5 : (now - start) / 1000);
+          requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>

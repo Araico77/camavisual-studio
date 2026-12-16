@@ -8,6 +8,8 @@ import type {
   WorkspaceMode,
 } from '../types/visuals';
 import { createDefaultShow, createDefaultSong, createDefaultStudioState } from '../data/defaultShow';
+import { GENERATOR_MAP } from '../data/catalogs';
+import { normalizeApariencia } from '../utils/apariencia';
 import { createDevMockSongs, IS_DEV_MOCK_ENABLED } from '../mocks/devMockData';
 
 export const STORAGE_KEYS = {
@@ -30,26 +32,35 @@ export function migrateShow(raw: Show): Show {
     ...raw,
     scenes: raw.scenes.map((scene) => ({
       ...scene,
-      layers: scene.layers.map((layer) => ({
-        ...layer,
-        locked: layer.locked ?? false,
-        transform: {
-          x: layer.transform?.x ?? 0,
-          y: layer.transform?.y ?? 0,
-          layerScale: layer.transform?.layerScale ?? 1,
-          contentScale: layer.transform?.contentScale ?? 1,
-          rotation: layer.transform?.rotation ?? 0,
-          width: layer.transform?.width ?? 1,
-          height: layer.transform?.height ?? 1,
-          skewX: layer.transform?.skewX ?? 0,
-          skewY: layer.transform?.skewY ?? 0,
-          lockAspect: layer.transform?.lockAspect ?? false,
-          showMeshGrid: layer.transform?.showMeshGrid ?? false,
-          ...(layer.transform?.quad ? { quad: layer.transform.quad } : {}),
-        },
-        videoUrl: layer.videoUrl?.startsWith('blob:') ? undefined : layer.videoUrl,
-        mediaUrl: layer.mediaUrl?.startsWith('blob:') ? undefined : layer.mediaUrl,
-      })),
+      layers: scene.layers.map((layer) => {
+        const meta = GENERATOR_MAP[layer.generator];
+        return {
+          ...layer,
+          locked: layer.locked ?? false,
+          apariencia: normalizeApariencia(
+            layer.apariencia,
+            layer.generator,
+            meta?.category ?? 'Geometría y Líneas',
+            meta?.label ?? layer.name,
+          ),
+          transform: {
+            x: layer.transform?.x ?? 0,
+            y: layer.transform?.y ?? 0,
+            layerScale: layer.transform?.layerScale ?? 1,
+            contentScale: layer.transform?.contentScale ?? 1,
+            rotation: layer.transform?.rotation ?? 0,
+            width: layer.transform?.width ?? 1,
+            height: layer.transform?.height ?? 1,
+            skewX: layer.transform?.skewX ?? 0,
+            skewY: layer.transform?.skewY ?? 0,
+            lockAspect: layer.transform?.lockAspect ?? false,
+            showMeshGrid: layer.transform?.showMeshGrid ?? false,
+            ...(layer.transform?.quad ? { quad: layer.transform.quad } : {}),
+          },
+          videoUrl: layer.videoUrl?.startsWith('blob:') ? undefined : layer.videoUrl,
+          mediaUrl: layer.mediaUrl?.startsWith('blob:') ? undefined : layer.mediaUrl,
+        };
+      }),
     })),
   };
 }

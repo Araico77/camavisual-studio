@@ -9,6 +9,13 @@ import { BLEND_MODES } from '../data/catalogs';
 import { evaluateModulation, hexToRgbNorm } from '../utils/formatters';
 import { assetUrl } from '../utils/assetUrl';
 import { computeWebGLInverseHomography, isIdentityQuad } from '../utils/homography';
+import {
+  COLOR_MODE_INDEX,
+  isBorderSupportedForGeometry,
+  normalizeApariencia,
+  parseColorToRgbNorm,
+} from '../utils/apariencia';
+import { GENERATOR_MAP } from '../data/catalogs';
 import { SHADER_PACK_MAP, type ShaderPackItem } from '../data/shaderPacks';
 import { renderPolygonToCanvas } from './polygonRenderer';
 import { createDefaultObject3DConfig, renderObject3DToCanvas } from './mesh3dRenderer';
@@ -450,6 +457,7 @@ export class WebGLCompositor {
               logoRec.ready ? logoRec.height : 512,
             );
           }
+          this.bindAparienciaUniforms(packProg, layer);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
       } else {
@@ -578,6 +586,7 @@ export class WebGLCompositor {
         }
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_mediaTex'), 1);
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_hasMedia'), hasMedia);
+        this.bindAparienciaUniforms(this.genProgram, layer);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
 
@@ -720,6 +729,60 @@ export class WebGLCompositor {
     );
     gl.uniform1f(gl.getUniformLocation(this.transitionProgram, 'u_beat'), opts.audio.beat * opts.audioReactivity);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+
+  private bindAparienciaUniforms(program: WebGLProgram, layer: Layer): void {
+    const gl = this.gl;
+    const meta = GENERATOR_MAP[layer.generator];
+    const ap = normalizeApariencia(
+      layer.apariencia,
+      layer.generator,
+      meta?.category ?? 'Geometría y Líneas',
+      meta?.label ?? layer.name,
+    );
+    const colA = parseColorToRgbNorm(ap.colorA, [1, 1, 1]);
+    const colB = parseColorToRgbNorm(ap.colorB, [1, 1, 1]);
+    const bordeCol = parseColorToRgbNorm(ap.borde.color, [1, 1, 1]);
+    const allowBorder =
+      isBorderSupportedForGeometry(ap.geometria) &&
+      ap.borde.soportado &&
+      ap.borde.activo &&
+      ap.borde.grosor > 0;
+
+    const uColorALoc = gl.getUniformLocation(program, 'uColorA');
+    const uColorBLoc = gl.getUniformLocation(program, 'uColorB');
+    const uModoLoc = gl.getUniformLocation(program, 'uModoColor');
+    const uAngLoc = gl.getUniformLocation(program, 'uAnguloDegradado');
+    const uMezclaLoc = gl.getUniformLocation(program, 'uMezclaDegradado');
+    const uIntLoc = gl.getUniformLocation(program, 'uIntensidadColor');
+    const uBordeActLoc = gl.getUniformLocation(program, 'uBordeActivo');
+    const uBordeColLoc = gl.getUniformLocation(program, 'uBordeColor');
+    const uBordeGroLoc = gl.getUniformLocation(program, 'uBordeGrosor');
+    const uBordeBriLoc = gl.getUniformLocation(program, 'uBordeBrillo');
+    const uBordeRadLoc = gl.getUniformLocation(program, 'uBordeRadio');
+    const uBordeSuaLoc = gl.getUniformLocation(program, 'uBordeSuavizado');
+    const uBordeOpaLoc = gl.getUniformLocation(program, 'uBordeOpacidad');
+    const uBordeRectLoc = gl.getUniformLocation(program, 'uBordeRect');
+
+    if (uColorALoc) gl.uniform3f(uColorALoc, colA[0], colA[1], colA[2]);
+    if (uColorBLoc) gl.uniform3f(uColorBLoc, colB[0], colB[1], colB[2]);
+    if (uModoLoc) gl.uniform1i(uModoLoc, COLOR_MODE_INDEX[ap.modoColor] ?? 0);
+    if (uAngLoc) gl.uniform1f(uAngLoc, ap.anguloDegradado);
+    if (uMezclaLoc) gl.uniform1f(uMezclaLoc, ap.mezclaDegradado);
+    if (uIntLoc) gl.uniform1f(uIntLoc, ap.intensidadColor);
+
+    if (uBordeActLoc) gl.uniform1i(uBordeActLoc, allowBorder ? 1 : 0);
+    if (uBordeColLoc) gl.uniform3f(uBordeColLoc, bordeCol[0], bordeCol[1], bordeCol[2]);
+    if (uBordeGroLoc) gl.uniform1f(uBordeGroLoc, allowBorder ? ap.borde.grosor : 0);
+    if (uBordeBriLoc) gl.uniform1f(uBordeBriLoc, allowBorder ? ap.borde.brillo : 0);
+    if (uBordeRadLoc) gl.uniform1f(uBordeRadLoc, allowBorder ? ap.borde.radio : 0);
+    if (uBordeSuaLoc) gl.uniform1f(uBordeSuaLoc, Math.max(0.5, ap.borde.suavizado));
+    if (uBordeOpaLoc) gl.uniform1f(uBordeOpaLoc, ap.borde.opacidad);
+    if (uBordeRectLoc) {
+      // Inset perimeter slightly so border glow stays visible inside normalized [0..1] quad
+      const half = ap.geometria === 'cuadrada' ? 0.42 : 0.46;
+      gl.uniform4f(uBordeRectLoc, 0.5, 0.5, half, half);
+    }
   }
 
   private getOrCompilePackProgram(pack: ShaderPackItem): WebGLProgram | null {

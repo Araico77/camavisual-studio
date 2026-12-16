@@ -12,6 +12,7 @@ import type {
 } from '../types/visuals';
 
 import { SHADER_PACK_ITEMS } from './shaderPacks';
+import { createDefaultAparienciaForGenerator } from '../utils/apariencia';
 
 export const GENERATOR_CATEGORIES: GeneratorCategory[] = [
   'Geometría y Líneas',
@@ -36,7 +37,7 @@ const P = (
   colorShift = 0,
 ) => ({ speed, scale, density, intensity, distortion, colorShift });
 
-export const GENERATORS: GeneratorMeta[] = [
+const BASE_GENERATORS: GeneratorMeta[] = [
   // 1. Geometría y Líneas (12)
   { id: 'parallelLines', label: 'Líneas Paralelas Difusas', category: 'Geometría y Líneas', gpu: 'GPU Bajo', description: 'Bandas paralelas suaves con modulación armónica.', defaultParams: P(0.9, 1.2, 1.1, 1.0, 0.25) },
   { id: 'moireLines', label: 'Interferencia Moiré', category: 'Geometría y Líneas', gpu: 'GPU Bajo', description: 'Patrones ópticos de interferencia rotatoria.', defaultParams: P(0.7, 1.4, 1.3, 1.0, 0.4) },
@@ -148,7 +149,7 @@ export const GENERATORS: GeneratorMeta[] = [
   { id: 'swCanonIonico', label: 'Cañón Iónico', category: 'starwars', gpu: 'GPU Bajo', description: 'Descarga iónica azul-blanca con arcos eléctricos y doble anillo.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'swTunelWarp', label: 'Túnel Warp', category: 'starwars', gpu: 'GPU Bajo', description: 'Túnel hiperespacial de alta velocidad con anillos y radios giratorios.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
 
-  // Standalone WebGL Packs: Muse (35), 60s & 70s (35), ikasNOVA 35 (35)
+  // Standalone WebGL Packs: Muse (35), 60s & 70s (35), ikasNOVA 35 (35), Meteorología (40), Focos (42)
   ...SHADER_PACK_ITEMS.map((item) => ({
     id: item.id as GeneratorId,
     label: item.label,
@@ -158,6 +159,11 @@ export const GENERATORS: GeneratorMeta[] = [
     defaultParams: P(item.defaultSpeed, 1.0, 1.0, item.defaultIntensity, 0.0),
   })),
 ];
+
+export const GENERATORS: GeneratorMeta[] = BASE_GENERATORS.map((g) => ({
+  ...g,
+  apariencia: createDefaultAparienciaForGenerator(g.id, g.category, g.label),
+}));
 
 export const GENERATOR_MAP: Record<GeneratorId, GeneratorMeta> = Object.fromEntries(
   GENERATORS.map((g) => [g.id, g]),
