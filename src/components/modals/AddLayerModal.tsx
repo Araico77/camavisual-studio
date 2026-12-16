@@ -578,7 +578,7 @@ export function AddLayerModal({
           <div
             role="tablist"
             aria-label="Categorías de capas con previsualización"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7"
           >
             {categoryCards.map((cat) => {
               const isActive = selectedCategory === cat.id;

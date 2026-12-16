@@ -15,7 +15,9 @@ export type GeneratorCategory =
   | 'ikasNOVA'
   | 'starwars'
   | 'Muse'
-  | '60s & 70s';
+  | '60s & 70s'
+  | 'Meteorología'
+  | 'Focos';
 
 export type GeneratorId =
   // Geometría y Líneas (12)
@@ -122,10 +124,12 @@ export type GeneratorId =
   | 'swAlarmaEstroboscopica'
   | 'swCanonIonico'
   | 'swTunelWarp'
-  // External standalone WebGL packs (Muse 35, 60s & 70s 35, ikasNOVA 35)
+  // External standalone WebGL packs (Muse 35, 60s & 70s 35, ikasNOVA 35, Meteorología 40, Focos 42)
   | `muse_${string}`
   | `retro_${string}`
-  | `ikas35_${string}`;
+  | `ikas35_${string}`
+  | `meteo_${string}`
+  | `foco_${string}`;
 
 export type PostFxId =
   | 'shapeMask'

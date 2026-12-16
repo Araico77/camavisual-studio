@@ -23,6 +23,8 @@ export const GENERATOR_CATEGORIES: GeneratorCategory[] = [
   'starwars',
   'Muse',
   '60s & 70s',
+  'Meteorología',
+  'Focos',
 ];
 
 const P = (
