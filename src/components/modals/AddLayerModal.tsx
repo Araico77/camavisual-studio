@@ -61,7 +61,7 @@ interface AddLayerModalProps {
   onUpdateUploadedAsset: (id: string, patch: Partial<UploadedLayerAsset>) => void;
   onReplaceUploadedAsset: (id: string, nextAsset: UploadedLayerAsset) => void;
   onDeleteUploadedAsset: (id: string) => void;
-  onUseUploadedAssetInScene: (asset: UploadedLayerAsset) => void;
+  onUseUploadedAssetInScene: (asset: UploadedLayerAsset, apariencia?: LayerApariencia) => void;
   onClose: () => void;
 }
 
@@ -159,7 +159,9 @@ export function AddLayerModal({
 
   // Live Apariencia Configurator inside "Añadir Capa Visual" (all categories)
   const [configuringGenId, setConfiguringGenId] = useState<GeneratorId | null>(null);
+  const [configuringAsset, setConfiguringAsset] = useState<UploadedLayerAsset | null>(null);
   const [draftApariencia, setDraftApariencia] = useState<LayerApariencia | undefined>(undefined);
+  const configuratorRef = useRef<HTMLElement | null>(null);
   const previewAudioRef = useRef<AudioMetrics>({
     volume: 0.65,
     bass: 0.72,
@@ -227,9 +229,18 @@ export function AddLayerModal({
     }
     setPlayingVideoIds({});
     setConfiguringGenId(null);
+    setConfiguringAsset(null);
     setDraftApariencia(undefined);
     onClose();
   };
+
+  useEffect(() => {
+    if (configuringGenId || configuringAsset) {
+      window.requestAnimationFrame(() => {
+        configuratorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }, [configuringGenId, configuringAsset]);
 
   const modalRef = useModalA11y(isOpen, handleCloseModal);
 
@@ -709,23 +720,28 @@ export function AddLayerModal({
           {/* Interactive Appearance Configurator Panel for ANY layer in ANY category */}
           {configuringGenId && previewScene && (
             <section
+              ref={configuratorRef}
               aria-label="Configurador de apariencia de capa"
               className="rounded-[4px] border border-[#FF2A1A] bg-[#0D0D0F] p-3 space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                 <div>
                   <span className="block text-[9px] font-bold uppercase tracking-[0.16em] text-[#FF2A1A]">
-                    CONFIGURAR ANTES DE INSERTAR · {GENERATOR_MAP[configuringGenId]?.category}
+                    CONFIGURAR ANTES DE INSERTAR · {configuringAsset ? configuringAsset.category : GENERATOR_MAP[configuringGenId]?.category}
                   </span>
                   <h3 className="text-sm font-extrabold uppercase text-[#F4F1EC]">
-                    {GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId}
+                    {configuringAsset ? configuringAsset.name : (GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId)}
                   </h3>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      onSelectGenerator(configuringGenId, draftApariencia);
+                      if (configuringAsset) {
+                        onUseUploadedAssetInScene(configuringAsset, draftApariencia);
+                      } else {
+                        onSelectGenerator(configuringGenId, draftApariencia);
+                      }
                       handleCloseModal();
                     }}
                     className="ds-btn-primary inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.06em]"
@@ -737,6 +753,7 @@ export function AddLayerModal({
                     type="button"
                     onClick={() => {
                       setConfiguringGenId(null);
+                      setConfiguringAsset(null);
                       setDraftApariencia(undefined);
                     }}
                     className="ds-btn-secondary rounded-[3px] px-2.5 py-1.5 text-xs font-bold uppercase"
@@ -759,14 +776,14 @@ export function AddLayerModal({
                     audioRef={previewAudioRef}
                     handRef={previewHandRef}
                     midiRef={previewMidiRef}
-                    label={`Previsualización en vivo de ${GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId}`}
+                    label={`Previsualización en vivo de ${configuringAsset ? configuringAsset.name : (GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId)}`}
                   />
                 </div>
                 <div className="lg:col-span-7">
                   <AparienciaPanel
                     generatorId={configuringGenId}
-                    category={GENERATOR_MAP[configuringGenId]?.category ?? 'Geometría y Líneas'}
-                    layerLabel={GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId}
+                    category={configuringAsset ? configuringAsset.category : (GENERATOR_MAP[configuringGenId]?.category ?? 'Geometría y Líneas')}
+                    layerLabel={configuringAsset ? configuringAsset.name : (GENERATOR_MAP[configuringGenId]?.label ?? configuringGenId)}
                     value={draftApariencia}
                     onChange={setDraftApariencia}
                     compact
@@ -935,6 +952,23 @@ export function AddLayerModal({
                         </button>
                         <button
                           type="button"
+                          onClick={() => {
+                            const genId: GeneratorId =
+                              asset.kind === 'video' ? 'video' : asset.kind === 'image' ? 'image' : 'text';
+                            setConfiguringAsset(asset);
+                            setConfiguringGenId(genId);
+                            setDraftApariencia(
+                              createDefaultAparienciaForGenerator(genId, asset.category, asset.name),
+                            );
+                          }}
+                          aria-label={`Configurar apariencia de ${asset.name}`}
+                          title="Configurar color, degradado y borde"
+                          className="ds-btn-secondary rounded-[2px] p-1 hover:border-[#FF2A1A] hover:text-[#FF2A1A]"
+                        >
+                          <Palette className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setLightboxAsset(asset)}
                           aria-label={`Previsualizar ${asset.name}`}
                           title="Previsualizar"
@@ -1044,6 +1078,7 @@ export function AddLayerModal({
                             type="button"
                             onClick={(ev) => {
                               ev.stopPropagation();
+                              setConfiguringAsset(null);
                               setConfiguringGenId(gen.id);
                               setDraftApariencia(
                                 createDefaultAparienciaForGenerator(gen.id, gen.category, gen.label),
@@ -1051,13 +1086,14 @@ export function AddLayerModal({
                             }}
                             aria-label={`Configurar apariencia de ${gen.label}`}
                             title="Configurar color, degradado y borde"
-                            className={`rounded-[2px] bg-[#070707]/85 p-1 transition-colors ${
-                              configuringGenId === gen.id
-                                ? 'text-[#FF2A1A] ring-1 ring-[#FF2A1A]'
-                                : 'text-[#F4F1EC] hover:text-[#FF2A1A]'
+                            className={`inline-flex items-center gap-1 rounded-[2px] border bg-[#070707]/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.06em] transition-colors ${
+                              configuringGenId === gen.id && !configuringAsset
+                                ? 'border-[#FF2A1A] text-[#FF2A1A]'
+                                : 'border-white/20 text-[#F4F1EC] hover:border-[#FF2A1A] hover:text-[#FF2A1A]'
                             }`}
                           >
-                            <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Palette className="h-3 w-3" aria-hidden="true" />
+                            <span>Color</span>
                           </button>
                           <button
                             type="button"

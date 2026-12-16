@@ -320,7 +320,7 @@ vec3 aplicarColorCapa(vec3 colorOriginal, vec2 uv) {
   }
   float luma = dot(colorOriginal, vec3(0.299, 0.587, 0.114));
   float maxC = max(colorOriginal.r, max(colorOriginal.g, colorOriginal.b));
-  float energy = mix(luma, maxC, 0.45);
+  float energy = mix(luma, maxC, 0.65);
   vec3 target = colorOriginal;
 
   if (uModoColor == 1) {
@@ -400,7 +400,12 @@ void main() {
   // Media-backed layers (41..47), 3D Object (95), and Advanced Polygon (6 with mediaTex)
   if ((u_genId >= 41 && u_genId <= 47) || u_genId == 95 || (u_genId == 6 && u_hasMedia == 1)) {
     if (u_genId == 44) {
-      // adjustment layer passes transparent base (FX runs over composite)
+      // adjustment layer: sample accumulated scene texture (already WebGL Y-up) and apply apariencia/border
+      if (u_hasMedia == 1) {
+        vec4 src = texture2D(u_mediaTex, clamp(tuv, 0.0, 1.0));
+        gl_FragColor = aplicarAparienciaYBorde(src, tuv, u_resolution);
+        return;
+      }
       gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
       return;
     }
@@ -1306,7 +1311,8 @@ export function buildPackFragmentShader(rawSource: string, premultiplied = false
     .replace(/\bgl_FragCoord\.y\b/g, '_pk_fragCoord.y')
     .replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, 'void _pk_main() {');
 
-  const unpremultiply = premultiplied
+  const isPremul = premultiplied || /vec4\([^)]*\*[^,)]*a(?:lpha)?\s*,/.test(rawSource);
+  const unpremultiply = isPremul
     ? `
   if (gl_FragColor.a > 0.001) {
     gl_FragColor.rgb = clamp(gl_FragColor.rgb / gl_FragColor.a, 0.0, 1.0);
@@ -1330,6 +1336,9 @@ uniform int _pk_useQuad;
 uniform mat3 _pk_invHomography;
 uniform vec3 _pk_perspective;
 uniform float _pk_intensity;
+uniform float _pk_colorShift;
+uniform int _pk_dynamicColor;
+uniform float _pk_rawTime;
 vec2 _pk_fragCoord;
 
 // Global Appearance & Rectangular SDF Border Uniforms
@@ -1358,32 +1367,43 @@ float _pk_sdBox(vec2 p, vec2 b) {
   return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 }
 
+vec3 _pk_hueRotate(vec3 c, float shift) {
+  float a = shift * 6.28318530718;
+  float cosA = cos(a), sinA = sin(a);
+  vec3 k = vec3(0.57735);
+  return c * cosA + cross(k, c) * sinA + k * dot(k, c) * (1.0 - cosA);
+}
+
 vec3 aplicarColorCapa(vec3 colorOriginal, vec2 uv) {
+  float dynShift = _pk_colorShift + (_pk_dynamicColor == 1 ? fract(_pk_rawTime * 0.06) : 0.0);
   if (uModoColor == 0) {
-    return clamp(colorOriginal * uIntensidadColor, 0.0, 1.0);
+    vec3 outOrig = dynShift > 0.001 ? clamp(_pk_hueRotate(colorOriginal, dynShift), 0.0, 1.0) : colorOriginal;
+    return clamp(outOrig * uIntensidadColor, 0.0, 1.0);
   }
   float luma = dot(colorOriginal, vec3(0.299, 0.587, 0.114));
   float maxC = max(colorOriginal.r, max(colorOriginal.g, colorOriginal.b));
-  float energy = mix(luma, maxC, 0.45);
+  float energy = mix(luma, maxC, 0.65);
+  vec3 cA = dynShift > 0.001 ? clamp(_pk_hueRotate(uColorA, dynShift), 0.0, 1.0) : uColorA;
+  vec3 cB = dynShift > 0.001 ? clamp(_pk_hueRotate(uColorB, dynShift), 0.0, 1.0) : uColorB;
   vec3 target = colorOriginal;
   if (uModoColor == 1) {
-    target = uColorA * max(energy, 0.0) * 1.15;
+    target = cA * max(energy, 0.0) * 1.15;
   } else if (uModoColor == 2) {
     float rad = radians(uAnguloDegradado);
     vec2 dir = vec2(cos(rad), sin(rad));
     float proj = clamp(dot(uv - 0.5, dir) + 0.5, 0.0, 1.0);
     float shifted = clamp(0.5 + (proj - 0.5) / max(0.25, 1.15 - uMezclaDegradado * 0.8), 0.0, 1.0);
     float tGrad = mix(proj, shifted, 0.5 + 0.5 * clamp(uMezclaDegradado, 0.0, 1.0));
-    target = mix(uColorA, uColorB, tGrad) * max(energy, 0.0) * 1.15;
+    target = mix(cA, cB, tGrad) * max(energy, 0.0) * 1.15;
   } else if (uModoColor == 3) {
     float rad = radians(uAnguloDegradado);
     vec2 focus = vec2(0.5) + vec2(cos(rad), sin(rad)) * (0.18 * clamp(uMezclaDegradado, 0.0, 1.0));
     float dist = clamp(length(uv - focus) * 1.65, 0.0, 1.0);
-    target = mix(uColorA, uColorB, smoothstep(0.0, 1.0, dist)) * max(energy, 0.0) * 1.15;
+    target = mix(cA, cB, smoothstep(0.0, 1.0, dist)) * max(energy, 0.0) * 1.15;
   } else {
     float gammaExp = mix(1.35, 0.65, clamp(uMezclaDegradado, 0.0, 1.0));
     float tLuma = pow(clamp(luma, 0.0, 1.0), gammaExp);
-    target = mix(uColorA, uColorB, tLuma) * max(energy, 0.0) * 1.15;
+    target = mix(cA, cB, tLuma) * max(energy, 0.0) * 1.15;
   }
   return clamp(target * uIntensidadColor, 0.0, 1.0);
 }
@@ -1467,10 +1487,89 @@ uniform vec3 u_colorA;
 uniform vec3 u_colorB;
 uniform vec3 u_colorC;
 
+// Global Appearance & Rectangular SDF Border Uniforms
+uniform vec3 uColorA;
+uniform vec3 uColorB;
+uniform int uModoColor;
+uniform float uAnguloDegradado;
+uniform float uMezclaDegradado;
+uniform float uIntensidadColor;
+uniform bool uBordeActivo;
+uniform vec3 uBordeColor;
+uniform float uBordeGrosor;
+uniform float uBordeBrillo;
+uniform float uBordeRadio;
+uniform float uBordeSuavizado;
+uniform float uBordeOpacidad;
+uniform vec4 uBordeRect;
+
+float _cu_sdBox(vec2 p, vec2 b) {
+  vec2 d = abs(p) - b;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
+vec3 aplicarColorCapa(vec3 colorOriginal, vec2 uv) {
+  if (uModoColor == 0) {
+    return clamp(colorOriginal * uIntensidadColor, 0.0, 1.0);
+  }
+  float luma = dot(colorOriginal, vec3(0.299, 0.587, 0.114));
+  float maxC = max(colorOriginal.r, max(colorOriginal.g, colorOriginal.b));
+  float energy = mix(luma, maxC, 0.65);
+  vec3 target = colorOriginal;
+  if (uModoColor == 1) {
+    target = uColorA * max(energy, 0.0) * 1.15;
+  } else if (uModoColor == 2) {
+    float rad = radians(uAnguloDegradado);
+    vec2 dir = vec2(cos(rad), sin(rad));
+    float proj = clamp(dot(uv - 0.5, dir) + 0.5, 0.0, 1.0);
+    float shifted = clamp(0.5 + (proj - 0.5) / max(0.25, 1.15 - uMezclaDegradado * 0.8), 0.0, 1.0);
+    float tGrad = mix(proj, shifted, 0.5 + 0.5 * clamp(uMezclaDegradado, 0.0, 1.0));
+    target = mix(uColorA, uColorB, tGrad) * max(energy, 0.0) * 1.15;
+  } else if (uModoColor == 3) {
+    float rad = radians(uAnguloDegradado);
+    vec2 focus = vec2(0.5) + vec2(cos(rad), sin(rad)) * (0.18 * clamp(uMezclaDegradado, 0.0, 1.0));
+    float dist = clamp(length(uv - focus) * 1.65, 0.0, 1.0);
+    target = mix(uColorA, uColorB, smoothstep(0.0, 1.0, dist)) * max(energy, 0.0) * 1.15;
+  } else {
+    float gammaExp = mix(1.35, 0.65, clamp(uMezclaDegradado, 0.0, 1.0));
+    float tLuma = pow(clamp(luma, 0.0, 1.0), gammaExp);
+    target = mix(uColorA, uColorB, tLuma) * max(energy, 0.0) * 1.15;
+  }
+  return clamp(target * uIntensidadColor, 0.0, 1.0);
+}
+
+vec4 _cu_aplicarAparienciaYBorde(vec4 fragCol, vec2 uv, vec2 res) {
+  if (fragCol.a > 0.0001) {
+    fragCol.rgb = aplicarColorCapa(fragCol.rgb, uv);
+  }
+  if (uBordeActivo && uBordeGrosor > 0.0) {
+    vec2 px = uv * res;
+    vec2 centerPx = uBordeRect.xy * res;
+    vec2 halfPx = max(vec2(2.0), uBordeRect.zw * res);
+    float r = min(max(0.0, uBordeRadio), min(halfPx.x, halfPx.y) - 1.0);
+    float d = _cu_sdBox(px - centerPx, halfPx - vec2(r)) - r;
+    float aa = max(0.75, uBordeSuavizado);
+    float halfThick = uBordeGrosor * 0.5;
+    float core = 1.0 - smoothstep(max(0.0, halfThick - aa * 0.5), halfThick + aa * 0.5, abs(d));
+    float outDist = max(0.0, d - halfThick);
+    float haloSigma = max(3.0, (8.0 + uBordeGrosor * 1.4) * (0.4 + uBordeBrillo * 1.6));
+    float glow = uBordeBrillo > 0.001
+      ? exp(-(outDist * outDist) / (2.0 * haloSigma * haloSigma)) * uBordeBrillo * 0.85
+      : 0.0;
+    float borderAlpha = clamp((core + glow * (1.0 - core)) * clamp(uBordeOpacidad, 0.0, 1.0), 0.0, 1.0);
+    vec3 borderRgb = uBordeColor * (1.0 + uBordeBrillo * 0.45 * core);
+    float outA = clamp(fragCol.a + borderAlpha * (1.0 - fragCol.a), 0.0, 1.0);
+    vec3 outRgb = mix(fragCol.rgb, borderRgb, borderAlpha) + uBordeColor * glow * uBordeOpacidad * 0.35;
+    fragCol = vec4(clamp(outRgb, 0.0, 1.0), outA);
+  }
+  return fragCol;
+}
+
 ${customBody}
 
 void main() {
-  gl_FragColor = renderCustom(v_uv, u_time * max(0.05, u_speed));
+  vec4 baseCol = renderCustom(v_uv, u_time * max(0.05, u_speed));
+  gl_FragColor = _cu_aplicarAparienciaYBorde(baseCol, v_uv, u_resolution);
 }
 `;
 }

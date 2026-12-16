@@ -89,7 +89,18 @@ export function AparienciaPanel({
           <select
             aria-label="Modo de color"
             value={ap.modoColor}
-            onChange={(ev) => update({ modoColor: ev.target.value as ColorMode })}
+            onChange={(ev) => {
+              const nextMode = ev.target.value as ColorMode;
+              const needsMix =
+                (nextMode === 'degradadoLineal' ||
+                  nextMode === 'degradadoRadial' ||
+                  nextMode === 'tinte') &&
+                ap.mezclaDegradado === 0;
+              update({
+                modoColor: nextMode,
+                ...(needsMix ? { mezclaDegradado: 0.5 } : {}),
+              });
+            }}
             className="w-full rounded-[3px] border border-white/15 bg-[#070707] px-2 py-1.5 text-xs font-bold text-[#F4F1EC]"
           >
             {COLOR_MODE_OPTIONS.map((opt) => (
@@ -109,7 +120,12 @@ export function AparienciaPanel({
               type="color"
               aria-label="Color principal"
               value={ap.colorA}
-              onChange={(ev) => update({ colorA: ev.target.value })}
+              onChange={(ev) =>
+                update({
+                  colorA: ev.target.value,
+                  ...(ap.modoColor === 'original' ? { modoColor: 'solido' } : {}),
+                })
+              }
               className="h-5 w-6 cursor-pointer rounded-[2px] border-0 bg-transparent"
             />
             <span className="ds-tabular text-[10px] uppercase text-[#F4F1EC]">{ap.colorA}</span>
@@ -125,7 +141,17 @@ export function AparienciaPanel({
               type="color"
               aria-label="Color secundario"
               value={ap.colorB}
-              onChange={(ev) => update({ colorB: ev.target.value })}
+              onChange={(ev) =>
+                update({
+                  colorB: ev.target.value,
+                  ...(ap.modoColor === 'original' || ap.modoColor === 'solido'
+                    ? {
+                        modoColor: 'degradadoLineal',
+                        mezclaDegradado: ap.mezclaDegradado === 0 ? 0.5 : ap.mezclaDegradado,
+                      }
+                    : {}),
+                })
+              }
               className="h-5 w-6 cursor-pointer rounded-[2px] border-0 bg-transparent"
             />
             <span className="ds-tabular text-[10px] uppercase text-[#F4F1EC]">{ap.colorB}</span>
@@ -147,7 +173,17 @@ export function AparienciaPanel({
             max={360}
             step={1}
             value={ap.anguloDegradado}
-            onChange={(ev) => update({ anguloDegradado: Number(ev.target.value) })}
+            onChange={(ev) =>
+              update({
+                anguloDegradado: Number(ev.target.value),
+                ...(ap.modoColor === 'original' || ap.modoColor === 'solido'
+                  ? {
+                      modoColor: 'degradadoLineal',
+                      mezclaDegradado: ap.mezclaDegradado === 0 ? 0.5 : ap.mezclaDegradado,
+                    }
+                  : {}),
+              })
+            }
             className="cv-slider w-full"
           />
         </label>
@@ -166,7 +202,14 @@ export function AparienciaPanel({
             max={1}
             step={0.01}
             value={ap.mezclaDegradado}
-            onChange={(ev) => update({ mezclaDegradado: Number(ev.target.value) })}
+            onChange={(ev) =>
+              update({
+                mezclaDegradado: Number(ev.target.value),
+                ...(ap.modoColor === 'original' || ap.modoColor === 'solido'
+                  ? { modoColor: 'degradadoLineal' }
+                  : {}),
+              })
+            }
             className="cv-slider w-full"
           />
         </label>

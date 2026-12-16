@@ -351,10 +351,49 @@ export class WebGLCompositor {
       const cC = hexToRgbNorm(layer.palette[2] ?? '#ff0080');
       const cD = hexToRgbNorm(layer.palette[3] ?? '#06b6d4');
 
-      // Adjustment layer applies its FX directly to the accumulated scene target
+      // Adjustment layer applies its FX + global apariencia directly to the accumulated scene target
       if (layer.generator === 'adjustment') {
         let srcFbo = target;
         let dstFbo = this.fboFxPing;
+        const apAdj = normalizeApariencia(
+          layer.apariencia,
+          layer.generator,
+          GENERATOR_MAP[layer.generator]?.category ?? 'Cámaras, Media y Custom',
+          layer.name,
+        );
+        const adjNeedsApariencia =
+          apAdj.modoColor !== 'original' ||
+          Math.abs(apAdj.intensidadColor - 1) > 0.001 ||
+          (apAdj.borde.soportado && apAdj.borde.activo && apAdj.borde.grosor > 0);
+        if (adjNeedsApariencia) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
+          gl.viewport(0, 0, width, height);
+          this.bindQuad(this.genProgram);
+          gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_genId'), 44);
+          gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_resolution'), width, height);
+          gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_time'), opts.timeSec);
+          gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_offset'), 0, 0);
+          gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_layerScale'), 1);
+          gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_contentScale'), 1);
+          gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_rotation'), 0);
+          gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_boxScale'), 1, 1);
+          gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_skew'), 0, 0);
+          gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_useQuad'), 0);
+          gl.uniformMatrix3fv(
+            gl.getUniformLocation(this.genProgram, 'u_invHomography'),
+            false,
+            new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+          );
+          gl.uniform3f(gl.getUniformLocation(this.genProgram, 'u_perspective'), 0, 0, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, srcFbo.tex);
+          gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_mediaTex'), 1);
+          gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_hasMedia'), 1);
+          this.bindAparienciaUniforms(this.genProgram, layer);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+          srcFbo = dstFbo;
+          dstFbo = this.fboFxPong;
+        }
         for (const fx of layer.fx.filter((f) => f.enabled)) {
           this.applyPostFx(srcFbo, dstFbo, layer.id, fx, opts.timeSec, width, height);
           const swap = srcFbo === target ? this.fboFxPong : srcFbo;
@@ -397,6 +436,7 @@ export class WebGLCompositor {
           gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorA'), cA);
           gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorB'), cB);
           gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorC'), cC);
+          this.bindAparienciaUniforms(customProg, layer);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
       } else if (packItem) {
@@ -457,6 +497,9 @@ export class WebGLCompositor {
               logoRec.ready ? logoRec.height : 512,
             );
           }
+          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_colorShift'), colorShift);
+          gl.uniform1i(gl.getUniformLocation(packProg, '_pk_dynamicColor'), layer.dynamicColor ? 1 : 0);
+          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_rawTime'), opts.timeSec);
           this.bindAparienciaUniforms(packProg, layer);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
@@ -794,7 +837,8 @@ export class WebGLCompositor {
       const prog = this.compileProgram(FULLSCREEN_VERTEX_SHADER, wrapped);
       this.packPrograms.set(pack.id, prog);
       return prog;
-    } catch {
+    } catch (err) {
+      console.error(`[Wow! Studio] Error compilando shader pack "${pack.id}":`, err);
       this.packPrograms.set(pack.id, null);
       return null;
     }

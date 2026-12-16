@@ -104,7 +104,7 @@
       'vec3 aplicarColorCapa(vec3 colorOriginal, vec2 uv){',
       '  if(uModoColor==0) return clamp(colorOriginal*uIntensidadColor,0.0,1.0);',
       '  float luma=dot(colorOriginal,vec3(0.299,0.587,0.114));',
-      '  float energy=mix(luma,max(colorOriginal.r,max(colorOriginal.g,colorOriginal.b)),0.45);',
+      '  float energy=mix(luma,max(colorOriginal.r,max(colorOriginal.g,colorOriginal.b)),0.65);',
       '  vec3 target=colorOriginal;',
       '  if(uModoColor==1){ target=uColorA*max(energy,0.0)*1.15; }',
       '  else if(uModoColor==2){ float rad=radians(uAnguloDegradado); vec2 dir=vec2(cos(rad),sin(rad)); float proj=clamp(dot(uv-0.5,dir)+0.5,0.0,1.0); float sh=clamp(0.5+(proj-0.5)/max(0.25,1.15-uMezclaDegradado*0.8),0.0,1.0); target=mix(uColorA,uColorB,mix(proj,sh,0.5+0.5*clamp(uMezclaDegradado,0.0,1.0)))*max(energy,0.0)*1.15; }',

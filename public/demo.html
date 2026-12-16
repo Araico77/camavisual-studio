@@ -163,11 +163,45 @@
 
         catSel.addEventListener('change', populateLayers);
         layerSel.addEventListener('change', selectLayer);
-        document.getElementById('colorA').addEventListener('input', (e) => handle && handle.setColorA(e.target.value));
-        document.getElementById('colorB').addEventListener('input', (e) => handle && handle.setColorB(e.target.value));
+        document.getElementById('colorA').addEventListener('input', (e) => {
+          if (!handle) return;
+          handle.setColorA(e.target.value);
+          if (handle.getApariencia().modoColor === 'original') {
+            handle.setModoColor('solido');
+            document.getElementById('modoColor').value = 'solido';
+          }
+        });
+        document.getElementById('colorB').addEventListener('input', (e) => {
+          if (!handle) return;
+          handle.setColorB(e.target.value);
+          const cur = handle.getApariencia();
+          if (cur.modoColor === 'original' || cur.modoColor === 'solido') {
+            handle.setDegradado({ tipo: 'degradadoLineal', mezcla: cur.mezclaDegradado || 0.5 });
+            document.getElementById('modoColor').value = 'degradadoLineal';
+            document.getElementById('mezcla').value = Math.round((cur.mezclaDegradado || 0.5) * 100);
+          }
+        });
         document.getElementById('modoColor').addEventListener('change', (e) => handle && handle.setModoColor(e.target.value));
-        document.getElementById('angulo').addEventListener('input', (e) => handle && handle.setDegradado({ angulo: Number(e.target.value) }));
-        document.getElementById('mezcla').addEventListener('input', (e) => handle && handle.setDegradado({ mezcla: Number(e.target.value) / 100 }));
+        document.getElementById('angulo').addEventListener('input', (e) => {
+          if (!handle) return;
+          const cur = handle.getApariencia();
+          if (cur.modoColor === 'original' || cur.modoColor === 'solido') {
+            handle.setDegradado({ tipo: 'degradadoLineal', angulo: Number(e.target.value), mezcla: cur.mezclaDegradado || 0.5 });
+            document.getElementById('modoColor').value = 'degradadoLineal';
+          } else {
+            handle.setDegradado({ angulo: Number(e.target.value) });
+          }
+        });
+        document.getElementById('mezcla').addEventListener('input', (e) => {
+          if (!handle) return;
+          const cur = handle.getApariencia();
+          if (cur.modoColor === 'original' || cur.modoColor === 'solido') {
+            handle.setDegradado({ tipo: 'degradadoLineal', mezcla: Number(e.target.value) / 100 });
+            document.getElementById('modoColor').value = 'degradadoLineal';
+          } else {
+            handle.setDegradado({ mezcla: Number(e.target.value) / 100 });
+          }
+        });
         document.getElementById('intensidad').addEventListener('input', (e) => handle && handle.setIntensidadColor(Number(e.target.value) / 100));
         document.getElementById('resetBtn').addEventListener('click', () => {
           if (!handle) return;

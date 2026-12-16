@@ -63,10 +63,14 @@ const RECTANGULAR_IDS = new Set<string>([
   'audienceCam',
   'text',
   'background',
+  'custom',
+  'adjustment',
   // Geometría y Líneas
+  'geoTessellation',
   'glowGrid',
   'laserGrid',
   // ikasNOVA (panels, boards, screens, logos, classroom displays)
+  'ikasEcualizador',
   'ikasTecladoSintetizador',
   'ikasRejillaFrecuencia',
   'ikas35_01_logo_ikasnova',

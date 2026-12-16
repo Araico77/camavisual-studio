@@ -32,7 +32,8 @@ import type {
   TransitionType,
   WorkspaceMode,
 } from '../types/visuals';
-import { ASPECT_RATIOS } from '../data/catalogs';
+import { ASPECT_RATIOS, GENERATOR_MAP } from '../data/catalogs';
+import { normalizeApariencia } from '../utils/apariencia';
 import {
   createDefaultShow,
   createDefaultSong,
@@ -2050,7 +2051,7 @@ export function MainWorkspace() {
           });
           announce('Archivo de capa eliminado');
         }}
-        onUseUploadedAssetInScene={(asset) => {
+        onUseUploadedAssetInScene={(asset, apariencia) => {
           const gen: GeneratorId =
             asset.kind === 'video' ? 'video' : asset.kind === 'image' ? 'image' : 'text';
           let sceneUrl = asset.objectUrl;
@@ -2060,6 +2061,7 @@ export function MainWorkspace() {
           }
           const layer = createLayer(gen, {
             name: asset.name || asset.fileName,
+            ...(apariencia ? { apariencia } : {}),
             ...(gen === 'video' ? { videoUrl: sceneUrl, mediaName: asset.fileName } : {}),
             ...(gen === 'image' ? { mediaUrl: sceneUrl, mediaName: asset.fileName } : {}),
             ...(gen === 'text'
@@ -2164,9 +2166,28 @@ export function MainWorkspace() {
         onApplyPaletteToActiveScene={(palette) => {
           updateScene(editingScene.id, {
             background: { ...editingScene.background, color1: palette[3], color2: '#000000' },
-            layers: editingScene.layers.map((l) => ({ ...l, palette: [...palette] })),
+            layers: editingScene.layers.map((l) => {
+              const meta = GENERATOR_MAP[l.generator];
+              const curAp = normalizeApariencia(
+                l.apariencia,
+                l.generator,
+                meta?.category ?? 'Geometría y Líneas',
+                l.name,
+              );
+              return {
+                ...l,
+                palette: [...palette],
+                apariencia: {
+                  ...curAp,
+                  colorA: palette[0] ?? curAp.colorA,
+                  colorB: palette[1] ?? curAp.colorB,
+                  modoColor: 'degradadoLineal',
+                  mezclaDegradado: curAp.mezclaDegradado === 0 ? 0.5 : curAp.mezclaDegradado,
+                },
+              };
+            }),
           });
-          announce('Paleta maestra aplicada a la escena activa');
+          announce('Paleta maestra aplicada a todas las capas de la escena activa');
         }}
         onClose={() => setSetlistOpen(false)}
       />

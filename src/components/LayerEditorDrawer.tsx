@@ -36,6 +36,7 @@ import {
 import { createPostFx } from '../data/defaultShow';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { getDefaultQuad } from '../utils/homography';
+import { normalizeApariencia } from '../utils/apariencia';
 import { PolygonInspectorSection } from './inspector/PolygonInspectorSection';
 import { Object3DInspectorSection } from './inspector/Object3DInspectorSection';
 import { AparienciaPanel } from './inspector/AparienciaPanel';
@@ -624,7 +625,24 @@ export function LayerEditorDrawer({
                       onChange={(ev) => {
                         const next = [...layer.palette];
                         next[i] = ev.target.value;
-                        onUpdateLayer({ palette: next });
+                        const curAp = normalizeApariencia(
+                          layer.apariencia,
+                          layer.generator,
+                          genMeta?.category ?? 'Geometría y Líneas',
+                          layer.name,
+                        );
+                        onUpdateLayer({
+                          palette: next,
+                          apariencia: {
+                            ...curAp,
+                            colorA: next[0] ?? curAp.colorA,
+                            colorB: next[1] ?? curAp.colorB,
+                            modoColor:
+                              curAp.modoColor === 'original' ? 'degradadoLineal' : curAp.modoColor,
+                            mezclaDegradado:
+                              curAp.mezclaDegradado === 0 ? 0.5 : curAp.mezclaDegradado,
+                          },
+                        });
                       }}
                       className="h-7 flex-1 cursor-pointer rounded-[2px] border border-white/12 bg-transparent"
                     />
@@ -636,7 +654,25 @@ export function LayerEditorDrawer({
                     <button
                       key={preset.name}
                       type="button"
-                      onClick={() => onUpdateLayer({ palette: [...preset.colors] })}
+                      onClick={() => {
+                        const curAp = normalizeApariencia(
+                          layer.apariencia,
+                          layer.generator,
+                          genMeta?.category ?? 'Geometría y Líneas',
+                          layer.name,
+                        );
+                        onUpdateLayer({
+                          palette: [...preset.colors],
+                          apariencia: {
+                            ...curAp,
+                            colorA: preset.colors[0] ?? curAp.colorA,
+                            colorB: preset.colors[1] ?? curAp.colorB,
+                            modoColor: 'degradadoLineal',
+                            mezclaDegradado:
+                              curAp.mezclaDegradado === 0 ? 0.5 : curAp.mezclaDegradado,
+                          },
+                        });
+                      }}
                       className="flex items-center justify-between gap-1.5 rounded-[3px] border border-white/12 bg-[#0D0D0F] px-2 py-1 text-[11px] text-[#A9A5A0] hover:border-[#FF2A1A]/60 hover:text-[#F4F1EC] transition-colors"
                     >
                       <span className="truncate">{preset.name}</span>
