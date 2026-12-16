@@ -1,6 +1,6 @@
 import type { GeneratorId, PostFxId, TransitionType } from '../types/visuals';
 
-export const GENERATOR_INDEX: Record<GeneratorId, number> = {
+export const GENERATOR_INDEX: Partial<Record<GeneratorId, number>> = {
   parallelLines: 0,
   moireLines: 1,
   geoTessellation: 2,
@@ -1207,6 +1207,81 @@ void main() {
   gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
 }
 `;
+
+export function buildPackFragmentShader(rawSource: string, premultiplied = false): string {
+  // Strip any leading precision blocks so our precision header stays at the very top (GLSL ES 1.00 requirement)
+  let body = rawSource
+    .replace(/#ifdef\s+GL_FRAGMENT_PRECISION_HIGH[\s\S]*?#endif/g, '')
+    .replace(/precision\s+(highp|mediump|lowp)\s+float\s*;/g, '')
+    .replace(/\bgl_FragCoord\.xy\b/g, '_pk_fragCoord')
+    .replace(/\bgl_FragCoord\.x\b/g, '_pk_fragCoord.x')
+    .replace(/\bgl_FragCoord\.y\b/g, '_pk_fragCoord.y')
+    .replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, 'void _pk_main() {');
+
+  const unpremultiply = premultiplied
+    ? `
+  if (gl_FragColor.a > 0.001) {
+    gl_FragColor.rgb = clamp(gl_FragColor.rgb / gl_FragColor.a, 0.0, 1.0);
+  }`
+    : '';
+
+  return `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 _pk_res;
+uniform vec2 _pk_offset;
+uniform float _pk_layerScale;
+uniform float _pk_contentScale;
+uniform float _pk_rotation;
+uniform vec2 _pk_boxScale;
+uniform vec2 _pk_skew;
+uniform int _pk_useQuad;
+uniform mat3 _pk_invHomography;
+uniform vec3 _pk_perspective;
+uniform float _pk_intensity;
+vec2 _pk_fragCoord;
+
+mat2 _pk_rot(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+vec2 _pk_transformUv(vec2 uv) {
+  if (_pk_useQuad == 1) {
+    vec3 h = _pk_invHomography * vec3(uv, 1.0);
+    if (abs(h.z) < 0.0001) return vec2(-10.0);
+    vec2 quv = h.xy / h.z;
+    quv = (quv - 0.5) / max(0.08, _pk_contentScale) + 0.5;
+    return quv;
+  }
+  vec2 p = uv - 0.5 - _pk_offset * 0.5;
+  float px = _pk_perspective.x * 0.012;
+  float py = _pk_perspective.y * 0.012;
+  float denom = max(0.35, 1.0 + p.x * px + p.y * py);
+  p /= denom;
+  p *= _pk_rot(-_pk_rotation);
+  p = vec2(p.x - p.y * _pk_skew.x, p.y - p.x * _pk_skew.y);
+  p /= max(vec2(0.08), _pk_boxScale * _pk_layerScale * _pk_contentScale);
+  return p + 0.5;
+}
+
+${body}
+
+void main() {
+  vec2 tuv = _pk_transformUv(v_uv);
+  if (_pk_useQuad == 1 && (tuv.x < 0.0 || tuv.x > 1.0 || tuv.y < 0.0 || tuv.y > 1.0)) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+  _pk_fragCoord = tuv * _pk_res;
+  _pk_main();${unpremultiply}
+  gl_FragColor = vec4(clamp(gl_FragColor.rgb * _pk_intensity, 0.0, 1.0), clamp(gl_FragColor.a, 0.0, 1.0));
+}
+`;
+}
 
 export function buildCustomGlslFragmentShader(customBody: string): string {
   return `

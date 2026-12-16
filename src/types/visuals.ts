@@ -13,7 +13,9 @@ export type GeneratorCategory =
   | 'Atmósfera y Orgánico'
   | 'Cámaras, Media y Custom'
   | 'ikasNOVA'
-  | 'starwars';
+  | 'starwars'
+  | 'Muse'
+  | '60s & 70s';
 
 export type GeneratorId =
   // Geometría y Líneas (12)
@@ -119,7 +121,11 @@ export type GeneratorId =
   | 'swReticulaObjetivo'
   | 'swAlarmaEstroboscopica'
   | 'swCanonIonico'
-  | 'swTunelWarp';
+  | 'swTunelWarp'
+  // External standalone WebGL packs (Muse 35, 60s & 70s 35, ikasNOVA 35)
+  | `muse_${string}`
+  | `retro_${string}`
+  | `ikas35_${string}`;
 
 export type PostFxId =
   | 'shapeMask'

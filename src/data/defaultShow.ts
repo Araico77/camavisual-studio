@@ -11,6 +11,7 @@ import type {
   TransitionType,
 } from '../types/visuals';
 import { DEFAULT_CUSTOM_GLSL, GENERATOR_MAP, GENERATORS, LAYER_PALETTE_PRESETS, POST_FX_LIST, SCENE_TRANSITIONS, SONG_MASTER_PALETTES } from './catalogs';
+import { SHADER_PACK_MAP } from './shaderPacks';
 import { createDefaultPolygonConfig } from '../engine/polygonRenderer';
 import { createDefaultObject3DConfig } from '../engine/mesh3dRenderer';
 
@@ -37,14 +38,19 @@ export function createLayer(
   overrides?: Partial<Layer>,
 ): Layer {
   const meta = GENERATOR_MAP[generator];
+  const pack = SHADER_PACK_MAP[generator];
   return {
     id: createId('layer'),
-    name: meta.label,
+    name: meta?.label ?? pack?.label ?? generator,
     generator,
     visible: true,
     audioEnabled: true,
-    blendMode: meta.category === 'ikasNOVA' || meta.category === 'starwars' ? 'screen' : 'normal',
-    params: { ...meta.defaultParams },
+    blendMode:
+      pack?.defaultBlendMode ??
+      (meta?.category === 'ikasNOVA' || meta?.category === 'starwars' || meta?.category === 'Muse'
+        ? 'screen'
+        : 'normal'),
+    params: { ...(meta?.defaultParams ?? { speed: 1, scale: 1, density: 1, intensity: 1, distortion: 0, colorShift: 0 }) },
     modulations: {},
     palette: [...LAYER_PALETTE_PRESETS[0]!.colors],
     dynamicColor: false,

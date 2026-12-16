@@ -7,13 +7,16 @@ import type {
 } from '../types/visuals';
 import { BLEND_MODES } from '../data/catalogs';
 import { evaluateModulation, hexToRgbNorm } from '../utils/formatters';
+import { assetUrl } from '../utils/assetUrl';
 import { computeWebGLInverseHomography, isIdentityQuad } from '../utils/homography';
+import { SHADER_PACK_MAP, type ShaderPackItem } from '../data/shaderPacks';
 import { renderPolygonToCanvas } from './polygonRenderer';
 import { createDefaultObject3DConfig, renderObject3DToCanvas } from './mesh3dRenderer';
 import {
   BACKGROUND_FRAGMENT_SHADER,
   BLEND_FRAGMENT_SHADER,
   buildCustomGlslFragmentShader,
+  buildPackFragmentShader,
   FULLSCREEN_VERTEX_SHADER,
   GENERATOR_FRAGMENT_SHADER,
   GENERATOR_INDEX,
@@ -75,6 +78,11 @@ export class WebGLCompositor {
   private textCanvas: HTMLCanvasElement;
   private textCtx: CanvasRenderingContext2D | null;
   private customPrograms = new Map<string, { source: string; program: WebGLProgram | null; error: string | null }>();
+  private packPrograms = new Map<string, WebGLProgram | null>();
+  private packLogoTextures = new Map<
+    string,
+    { tex: WebGLTexture; width: number; height: number; ready: boolean }
+  >();
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -359,6 +367,7 @@ export class WebGLCompositor {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
+      const packItem: ShaderPackItem | undefined = SHADER_PACK_MAP[layer.generator];
       if (layer.generator === 'custom') {
         const customProg = this.getOrCompileCustomProgram(layer, opts.onShaderError);
         if (customProg) {
@@ -381,6 +390,66 @@ export class WebGLCompositor {
           gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorA'), cA);
           gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorB'), cB);
           gl.uniform3fv(gl.getUniformLocation(customProg, 'u_colorC'), cC);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+      } else if (packItem) {
+        const packProg = this.getOrCompilePackProgram(packItem);
+        if (packProg) {
+          this.bindQuad(packProg);
+          // Studio free-transform & homography uniforms
+          gl.uniform2f(gl.getUniformLocation(packProg, '_pk_res'), width, height);
+          gl.uniform2f(gl.getUniformLocation(packProg, '_pk_offset'), layer.transform.x, layer.transform.y);
+          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_layerScale'), layer.transform.layerScale);
+          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_contentScale'), layer.transform.contentScale);
+          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_rotation'), (layer.transform.rotation * Math.PI) / 180);
+          gl.uniform2f(
+            gl.getUniformLocation(packProg, '_pk_boxScale'),
+            layer.transform.width ?? 1,
+            layer.transform.height ?? 1,
+          );
+          gl.uniform2f(
+            gl.getUniformLocation(packProg, '_pk_skew'),
+            Math.tan(((layer.transform.skewX ?? 0) * Math.PI) / 180),
+            Math.tan(((layer.transform.skewY ?? 0) * Math.PI) / 180),
+          );
+          const useQuad = layer.transform.quad && !isIdentityQuad(layer.transform.quad);
+          gl.uniform1i(gl.getUniformLocation(packProg, '_pk_useQuad'), useQuad ? 1 : 0);
+          gl.uniformMatrix3fv(
+            gl.getUniformLocation(packProg, '_pk_invHomography'),
+            false,
+            useQuad && layer.transform.quad
+              ? computeWebGLInverseHomography(layer.transform.quad)
+              : new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+          );
+          gl.uniform3f(
+            gl.getUniformLocation(packProg, '_pk_perspective'),
+            layer.perspective.tiltX,
+            layer.perspective.tiltY,
+            layer.perspective.depth,
+          );
+          const uIntLoc = gl.getUniformLocation(packProg, 'uIntensity');
+          const uSpdLoc = gl.getUniformLocation(packProg, 'uSpeed');
+          const effTime = uSpdLoc ? opts.timeSec : opts.timeSec * Math.max(0.05, speed);
+          gl.uniform1f(gl.getUniformLocation(packProg, 'uTime'), effTime);
+          gl.uniform2f(gl.getUniformLocation(packProg, 'uResolution'), width, height);
+          if (uSpdLoc) gl.uniform1f(uSpdLoc, Math.max(0.05, speed));
+          if (uIntLoc) {
+            gl.uniform1f(uIntLoc, Math.max(0.05, intensity));
+            gl.uniform1f(gl.getUniformLocation(packProg, '_pk_intensity'), 1.0);
+          } else {
+            gl.uniform1f(gl.getUniformLocation(packProg, '_pk_intensity'), Math.max(0.05, intensity));
+          }
+          if (packItem.logoPath) {
+            const logoRec = this.getOrLoadPackLogoTexture(packItem.logoPath);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, logoRec.tex);
+            gl.uniform1i(gl.getUniformLocation(packProg, 'uLogo'), 1);
+            gl.uniform2f(
+              gl.getUniformLocation(packProg, 'uLogoSize'),
+              logoRec.ready ? logoRec.width : 512,
+              logoRec.ready ? logoRec.height : 512,
+            );
+          }
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
       } else {
@@ -653,6 +722,48 @@ export class WebGLCompositor {
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
+  private getOrCompilePackProgram(pack: ShaderPackItem): WebGLProgram | null {
+    if (this.packPrograms.has(pack.id)) {
+      return this.packPrograms.get(pack.id) ?? null;
+    }
+    try {
+      const wrapped = buildPackFragmentShader(pack.fragmentSource, pack.premultiplied);
+      const prog = this.compileProgram(FULLSCREEN_VERTEX_SHADER, wrapped);
+      this.packPrograms.set(pack.id, prog);
+      return prog;
+    } catch {
+      this.packPrograms.set(pack.id, null);
+      return null;
+    }
+  }
+
+  private getOrLoadPackLogoTexture(logoPath: string) {
+    const existing = this.packLogoTextures.get(logoPath);
+    if (existing) return existing;
+    const gl = this.gl;
+    const tex = this.createLinearTexture();
+    // Initialize 1x1 transparent pixel until PNG finishes loading
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    const rec = { tex, width: 512, height: 512, ready: false };
+    this.packLogoTextures.set(logoPath, rec);
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (this.disposed) return;
+      rec.width = img.naturalWidth || 512;
+      rec.height = img.naturalHeight || 512;
+      gl.bindTexture(gl.TEXTURE_2D, rec.tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      rec.ready = true;
+    };
+    img.src = assetUrl(logoPath);
+    return rec;
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -669,6 +780,14 @@ export class WebGLCompositor {
       if (entry.program) gl.deleteProgram(entry.program);
     }
     this.customPrograms.clear();
+    for (const prog of this.packPrograms.values()) {
+      if (prog) gl.deleteProgram(prog);
+    }
+    this.packPrograms.clear();
+    for (const logo of this.packLogoTextures.values()) {
+      gl.deleteTexture(logo.tex);
+    }
+    this.packLogoTextures.clear();
     gl.deleteTexture(this.audioTex);
     gl.deleteTexture(this.mediaTex);
     gl.deleteBuffer(this.quadBuffer);

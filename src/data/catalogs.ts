@@ -11,6 +11,8 @@ import type {
   TransitionType,
 } from '../types/visuals';
 
+import { SHADER_PACK_ITEMS } from './shaderPacks';
+
 export const GENERATOR_CATEGORIES: GeneratorCategory[] = [
   'Geometría y Líneas',
   'Fractales',
@@ -19,6 +21,8 @@ export const GENERATOR_CATEGORIES: GeneratorCategory[] = [
   'Cámaras, Media y Custom',
   'ikasNOVA',
   'starwars',
+  'Muse',
+  '60s & 70s',
 ];
 
 const P = (
@@ -141,6 +145,16 @@ export const GENERATORS: GeneratorMeta[] = [
   { id: 'swAlarmaEstroboscopica', label: 'Alarma Estroboscópica', category: 'starwars', gpu: 'GPU Bajo', description: 'Destello de emergencia rojo-ámbar sobre franjas diagonales.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'swCanonIonico', label: 'Cañón Iónico', category: 'starwars', gpu: 'GPU Bajo', description: 'Descarga iónica azul-blanca con arcos eléctricos y doble anillo.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
   { id: 'swTunelWarp', label: 'Túnel Warp', category: 'starwars', gpu: 'GPU Bajo', description: 'Túnel hiperespacial de alta velocidad con anillos y radios giratorios.', defaultParams: P(1.0, 1.0, 1.0, 1.0, 0.0) },
+
+  // Standalone WebGL Packs: Muse (35), 60s & 70s (35), ikasNOVA 35 (35)
+  ...SHADER_PACK_ITEMS.map((item) => ({
+    id: item.id as GeneratorId,
+    label: item.label,
+    category: item.category,
+    gpu: item.gpu,
+    description: item.description,
+    defaultParams: P(item.defaultSpeed, 1.0, 1.0, item.defaultIntensity, 0.0),
+  })),
 ];
 
 export const GENERATOR_MAP: Record<GeneratorId, GeneratorMeta> = Object.fromEntries(

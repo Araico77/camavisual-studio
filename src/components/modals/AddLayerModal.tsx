@@ -28,7 +28,8 @@ import { createId } from '../../data/defaultShow';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { assetUrl } from '../../utils/assetUrl';
 import {
-  generateAllGeneratorPreviews,
+  generateCategoryRepresentativePreviews,
+  generatePreviewsForIds,
   getCachedGeneratorPreviews,
 } from '../../utils/generatorPreviews';
 import {
@@ -171,16 +172,14 @@ export function AddLayerModal({
 
   const modalRef = useModalA11y(isOpen, handleCloseModal);
 
-  // Generate real WebGL thumbnails once on modal open (cached in memory)
+  // Generate 1 representative WebGL thumbnail per category instantaneously on open
   useEffect(() => {
     if (!isOpen) return;
-    if (Object.keys(genPreviews).length > 0) return;
     const raf = window.requestAnimationFrame(() => {
-      const generated = generateAllGeneratorPreviews();
-      setGenPreviews(generated);
+      setGenPreviews(generateCategoryRepresentativePreviews());
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [isOpen, genPreviews]);
+  }, [isOpen]);
 
   // Ensure staged object URL is always revoked on unmount
   useEffect(() => {
@@ -284,6 +283,38 @@ export function AddLayerModal({
       );
     });
   }, [query, selectedCategory, favorites]);
+
+  // Progressively render WebGL thumbnails for visible generators in small smooth batches
+  useEffect(() => {
+    if (!isOpen) return;
+    const missing = filteredGenerators
+      .map((g) => g.id)
+      .filter((id) => !genPreviews[id]);
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    let cursor = 0;
+    const BATCH_SIZE = 10;
+
+    const runChunk = () => {
+      if (cancelled || cursor >= missing.length) return;
+      const slice = missing.slice(cursor, cursor + BATCH_SIZE);
+      cursor += BATCH_SIZE;
+      const updated = generatePreviewsForIds(slice);
+      if (!cancelled) {
+        setGenPreviews(updated);
+        if (cursor < missing.length) {
+          window.requestAnimationFrame(runChunk);
+        }
+      }
+    };
+
+    const raf = window.requestAnimationFrame(runChunk);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+    };
+  }, [isOpen, filteredGenerators]);
 
   const handleSelectFileToStage = async (file: File) => {
     if (stagedRef.current) {
@@ -547,7 +578,7 @@ export function AddLayerModal({
           <div
             role="tablist"
             aria-label="Categorías de capas con previsualización"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6"
           >
             {categoryCards.map((cat) => {
               const isActive = selectedCategory === cat.id;

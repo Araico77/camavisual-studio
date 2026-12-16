@@ -1,10 +1,20 @@
 import type { AudioMetrics, GeneratorId, HandMetrics, Scene } from '../types/visuals';
-import { GENERATORS, LAYER_PALETTE_PRESETS } from '../data/catalogs';
+import { GENERATOR_CATEGORIES, GENERATORS, LAYER_PALETTE_PRESETS } from '../data/catalogs';
+import { SHADER_PACK_MAP } from '../data/shaderPacks';
 import { createLayer } from '../data/defaultShow';
 import { WebGLCompositor } from '../engine/webglCompositor';
+import { assetUrl } from './assetUrl';
 
 const previewCache = new Map<GeneratorId, string>();
-let batchGenerated = false;
+
+const MEDIA_SKIP_IDS = new Set<GeneratorId>([
+  'image',
+  'video',
+  'webcam',
+  'screenCapture',
+  'audienceCam',
+  'adjustment',
+]);
 
 function buildSampleAudio(): AudioMetrics {
   const bins = new Uint8Array(128);
@@ -47,12 +57,25 @@ export function getCachedGeneratorPreviews(): Record<string, string> {
 }
 
 /**
- * Renders real WebGL thumbnails for all procedural generators using ONE reusable
+ * Renders real WebGL thumbnails for a specific subset of GeneratorIds using ONE reusable
  * offscreen WebGLCompositor instance (disposed immediately after) so WebGL contexts
  * are never leaked or exhausted.
  */
-export function generateAllGeneratorPreviews(): Record<string, string> {
-  if (batchGenerated && previewCache.size > 0) {
+export function generatePreviewsForIds(ids: GeneratorId[]): Record<string, string> {
+  const pending: GeneratorId[] = [];
+
+  for (const id of ids) {
+    if (previewCache.has(id) || MEDIA_SKIP_IDS.has(id)) continue;
+    // Official logo pack items show their crisp official PNG directly as preview
+    const pack = SHADER_PACK_MAP[id];
+    if (pack?.logoPath) {
+      previewCache.set(id, assetUrl(pack.logoPath));
+      continue;
+    }
+    pending.push(id);
+  }
+
+  if (pending.length === 0) {
     return getCachedGeneratorPreviews();
   }
 
@@ -65,19 +88,9 @@ export function generateAllGeneratorPreviews(): Record<string, string> {
     compositor = new WebGLCompositor(canvas);
     const audio = buildSampleAudio();
 
-    GENERATORS.forEach((gen, idx) => {
-      if (previewCache.has(gen.id)) return;
-      // Camera / media-upload / adjustment layers get dedicated UI media cards in the modal
-      if (
-        gen.id === 'image' ||
-        gen.id === 'video' ||
-        gen.id === 'webcam' ||
-        gen.id === 'screenCapture' ||
-        gen.id === 'audienceCam' ||
-        gen.id === 'adjustment'
-      ) {
-        return;
-      }
+    pending.forEach((id, idx) => {
+      const gen = GENERATORS.find((g) => g.id === id);
+      if (!gen) return;
 
       const layer = createLayer(gen.id, {
         palette: [...(PREVIEW_PALETTES[idx % PREVIEW_PALETTES.length] ?? ['#FF2A1A', '#F4F1EC', '#A80D12', '#070707'])],
@@ -107,15 +120,15 @@ export function generateAllGeneratorPreviews(): Record<string, string> {
         transitionType: 'cut',
         background: {
           mode: 'radial',
-          color1: '#180507',
+          color1: '#14080A',
           color2: '#070707',
         },
-        impact: { bloom: 0.12, flash: 0, punch: 0 },
+        impact: { bloom: 0.08, flash: 0, punch: 0 },
         layers: [layer],
       };
 
       compositor!.render({
-        timeSec: 2.4 + (idx % 7) * 0.55,
+        timeSec: 2.6 + (idx % 7) * 0.55,
         bpm: 124,
         audio,
         audioReactivity: 0.75,
@@ -127,21 +140,32 @@ export function generateAllGeneratorPreviews(): Record<string, string> {
       });
 
       try {
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
         if (dataUrl && dataUrl.startsWith('data:image/')) {
           previewCache.set(gen.id, dataUrl);
         }
       } catch {
-        // Ignore single-canvas readback failure; UI displays graceful fallback
+        // Ignore single readback failure
       }
     });
-
-    batchGenerated = true;
   } catch {
-    // WebGL unavailable in environment — UI falls back cleanly to editorial placeholders
+    // WebGL unavailable in environment
   } finally {
     compositor?.dispose();
   }
 
   return getCachedGeneratorPreviews();
+}
+
+/**
+ * Generates 1 representative thumbnail per category immediately so the visual category strip
+ * populates in < 30ms without stalling the UI.
+ */
+export function generateCategoryRepresentativePreviews(): Record<string, string> {
+  const reps: GeneratorId[] = [];
+  for (const cat of GENERATOR_CATEGORIES) {
+    const first = GENERATORS.find((g) => g.category === cat && !MEDIA_SKIP_IDS.has(g.id));
+    if (first) reps.push(first.id);
+  }
+  return generatePreviewsForIds(reps);
 }
