@@ -11,7 +11,7 @@ export interface CommandItem {
   id: string;
   title: string;
   subtitle: string;
-  group: 'Acciones' | 'Espacios' | 'Paneles OBS' | 'Efectos (121)' | 'Capas Visuales (283)' | 'Escenas';
+  group: 'Acciones' | 'Espacios' | 'Paneles OBS' | 'Efectos (121)' | 'Capas Visuales' | 'Escenas';
   shortcut?: string;
   run: () => void;
 }
@@ -199,7 +199,7 @@ export function CommandPaletteModal({
         id: `gen-${gen.id}`,
         title: `Añadir capa: ${gen.label}`,
         subtitle: `${gen.category} · ${gen.description}`,
-        group: 'Capas Visuales (283)',
+        group: 'Capas Visuales',
         run: () => onAddGenerator(gen.id),
       });
     });
@@ -274,7 +274,7 @@ export function CommandPaletteModal({
                 runSelected();
               }
             }}
-            placeholder="Buscar comandos, 10 espacios, 12 paneles OBS, 121 efectos o 283 capas..."
+            placeholder="Buscar comandos, 10 espacios, 12 paneles OBS, 121 efectos o 325 capas..."
             className="flex-1 bg-transparent text-sm text-[#F4F1EC] outline-none placeholder:text-[#A9A5A0]"
           />
           <kbd className="rounded-[2px] border border-white/15 bg-[#151517] px-1.5 py-0.5 text-[10px] text-[#A9A5A0]">
@@ -309,7 +309,7 @@ export function CommandPaletteModal({
                       <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#FFB020]" />
                     ) : item.group === 'Efectos (121)' ? (
                       <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#FF2A1A]" />
-                    ) : item.group === 'Capas Visuales (283)' ? (
+                    ) : item.group === 'Capas Visuales' ? (
                       <Layers className="h-3.5 w-3.5 shrink-0 text-[#50C878]" />
                     ) : (
                       <Zap className="h-3.5 w-3.5 shrink-0 text-[#FF2A1A]" />

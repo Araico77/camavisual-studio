@@ -129,6 +129,16 @@ const RECTANGULAR_IDS = new Set<string>([
   'foco_28',
   'foco_39',
   'foco_40',
+  // Ciencia Ficción (HUDs, data panels, terminals, circuits, vertical portals, monoliths)
+  'scifi_05',
+  'scifi_22',
+  'scifi_32',
+  'scifi_33',
+  'scifi_34',
+  'scifi_35',
+  'scifi_36',
+  'scifi_37',
+  'scifi_38',
 ]);
 
 const SQUARE_IDS = new Set<string>([
@@ -139,6 +149,8 @@ const SQUARE_IDS = new Set<string>([
   'retro_24_polaroids_flotantes',
   'foco_25',
   'foco_27',
+  'scifi_08',
+  'scifi_20',
 ]);
 
 export function inferGeometryForGenerator(
@@ -222,6 +234,9 @@ export function inferDefaultColorsForGenerator(
   }
   if (category === 'ikasNOVA' || category === 'Muse') {
     return { colorA: '#FF2A1A', colorB: '#A80D12' };
+  }
+  if (category === 'Ciencia Ficción') {
+    return { colorA: '#38BDF8', colorB: '#8B5CF6' };
   }
   if (category === 'starwars') {
     if (id === 'swRayoTractor' || id === 'swCanonIonico') {

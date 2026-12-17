@@ -494,10 +494,12 @@ export class WebGLCompositor {
           );
           const uIntLoc = gl.getUniformLocation(packProg, 'uIntensity');
           const uSpdLoc = gl.getUniformLocation(packProg, 'uSpeed');
+          const uWireLoc = gl.getUniformLocation(packProg, 'uWireframe');
           const effTime = uSpdLoc ? opts.timeSec : opts.timeSec * Math.max(0.05, speed);
           gl.uniform1f(gl.getUniformLocation(packProg, 'uTime'), effTime);
           gl.uniform2f(gl.getUniformLocation(packProg, 'uResolution'), width, height);
           if (uSpdLoc) gl.uniform1f(uSpdLoc, Math.max(0.05, speed));
+          if (uWireLoc) gl.uniform1f(uWireLoc, distortion > 0.65 ? 1.0 : 0.0);
           if (uIntLoc) {
             gl.uniform1f(uIntLoc, Math.max(0.05, intensity));
             gl.uniform1f(gl.getUniformLocation(packProg, '_pk_intensity'), 1.0);
