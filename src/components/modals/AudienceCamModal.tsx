@@ -393,8 +393,8 @@ export function AudienceCamModal({
                       onChange={(ev) => onManualAdmissionChange(ev.target.value === 'manual')}
                       className="w-full rounded-[3px] border border-white/12 bg-[#151517] px-2.5 py-1.5 text-xs text-[#F4F1EC]"
                     >
-                      <option value="manual">Manual (Recomendado)</option>
-                      <option value="auto">Automática (Directo a Visual)</option>
+                      <option value="auto">Automática (Directo a Stage · Recomendado)</option>
+                      <option value="manual">Manual (Aprobar antes de mostrar)</option>
                     </select>
                   </label>
 

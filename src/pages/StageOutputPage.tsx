@@ -71,7 +71,16 @@ export function StageOutputPage() {
     });
 
     bus.post({ type: 'STAGE_READY', timestamp: Date.now() });
+    const readyInterval = window.setInterval(() => {
+      bus.post({ type: 'STAGE_READY', timestamp: Date.now() });
+    }, 3000);
 
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        bus.post({ type: 'STAGE_READY', timestamp: Date.now() });
+        media.ensureVideosPlaying();
+      }
+    };
     const onFullscreenChange = () => {
       media.ensureVideosPlaying();
     };
@@ -86,10 +95,13 @@ export function StageOutputPage() {
       }
     };
 
+    document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
+      window.clearInterval(readyInterval);
+      document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       window.removeEventListener('keydown', onKeyDown);
       bus.dispose();

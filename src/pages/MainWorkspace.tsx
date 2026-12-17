@@ -217,8 +217,9 @@ export function MainWorkspace() {
   const [audienceSessionCode, setAudienceSessionCode] = useState<string>('');
   const [audienceSignalingStatus, setAudienceSignalingStatus] = useState<SignalingStatus>('idle');
   const [audienceSignalingMessage, setAudienceSignalingMessage] = useState<string | null>(null);
-  const [audienceManual, setAudienceManual] = useState<boolean>(true);
+  const [audienceManual, setAudienceManual] = useState<boolean>(false);
   const [audiencePeers, setAudiencePeers] = useState<AudiencePeer[]>([]);
+  const autoInsertedPeersRef = useRef<Set<string>>(new Set());
 
   // Engine Refs
   const audioEngineRef = useRef<AudioEngine | null>(null);
@@ -329,6 +330,55 @@ export function MainWorkspace() {
     }
   }, [autoLive, editingSceneId, liveSceneId, launchSceneToLive]);
 
+  // Ensures a live mobile camera has a visible layer in BOTH editingScene & liveScene (Stage Output)
+  const ensureMobilePeerLayerInStage = useCallback(
+    (peerId: string, label: string) => {
+      const targetSceneIds = new Set<string>([editingSceneIdRef.current, liveSceneIdRef.current]);
+      commitShow((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((sc) => {
+          if (!targetSceneIds.has(sc.id)) return sc;
+          const existing = sc.layers.find(
+            (l) => l.generator === 'audienceCam' && l.cameraId === peerId,
+          );
+          if (existing) {
+            return existing.visible
+              ? sc
+              : {
+                  ...sc,
+                  layers: sc.layers.map((l) =>
+                    l.id === existing.id ? { ...l, visible: true } : l,
+                  ),
+                };
+          }
+          // If a generic unbound audienceCam layer already exists and no peer is bound to it yet, bind it
+          const unboundGeneric = sc.layers.find(
+            (l) => l.generator === 'audienceCam' && !l.cameraId,
+          );
+          if (unboundGeneric) {
+            return {
+              ...sc,
+              layers: sc.layers.map((l) =>
+                l.id === unboundGeneric.id
+                  ? { ...l, cameraId: peerId, name: label, visible: true }
+                  : l,
+              ),
+            };
+          }
+          const layer = createLayer('audienceCam', {
+            name: label,
+            cameraId: peerId,
+          });
+          return { ...sc, layers: [layer, ...sc.layers] };
+        }),
+      }));
+    },
+    [commitShow],
+  );
+
+  const ensureMobilePeerLayerRef = useRef(ensureMobilePeerLayerInStage);
+  ensureMobilePeerLayerRef.current = ensureMobilePeerLayerInStage;
+
   // Initialize services & IndexedDB songs
   useEffect(() => {
     requestPersistentStorage();
@@ -341,8 +391,20 @@ export function MainWorkspace() {
       (peers) => {
         setAudiencePeers(peers);
         media.syncAudiencePeerStreams(peers);
-        const primaryLive = peers.find((p) => p.status === 'live' && p.stream);
-        media.setAudienceStream(primaryLive?.stream ?? null);
+        const livePeers = peers.filter((p) => p.status === 'live' && p.stream);
+        media.setAudienceStream(livePeers[0]?.stream ?? null);
+        // Clean up disconnected peers from autoInserted tracker
+        const currentIds = new Set(peers.map((p) => p.peerId));
+        for (const id of Array.from(autoInsertedPeersRef.current)) {
+          if (!currentIds.has(id)) autoInsertedPeersRef.current.delete(id);
+        }
+        // Automatically insert live mobile camera layers into active Preview & Stage scenes
+        for (const lp of livePeers) {
+          if (!autoInsertedPeersRef.current.has(lp.peerId)) {
+            autoInsertedPeersRef.current.add(lp.peerId);
+            ensureMobilePeerLayerRef.current(lp.peerId, lp.label);
+          }
+        }
       },
       (status, message) => {
         setAudienceSignalingStatus(status);
@@ -364,6 +426,11 @@ export function MainWorkspace() {
         });
       }
     });
+    // Detect any Stage Output (?stage=1) window that was already open before Console mounted
+    stageBus.post({ type: 'PING', timestamp: Date.now() });
+    const pingInterval = window.setInterval(() => {
+      stageBus.post({ type: 'PING', timestamp: Date.now() });
+    }, 2500);
 
     audioEngineRef.current = audio;
     midiEngineRef.current = midi;
@@ -392,6 +459,7 @@ export function MainWorkspace() {
     });
 
     return () => {
+      window.clearInterval(pingInterval);
       audio.dispose();
       midi.dispose();
       media.dispose();
@@ -454,26 +522,29 @@ export function MainWorkspace() {
           timestamp: now,
         });
 
-        // Bridge live video/screen/camera frames to Stage Output popup (?stage=1)
+        // Keep all live WebRTC/camera/video elements actively decoding
+        mediaManagerRef.current?.ensureVideosPlaying();
+
+        // Bridge live video/screen/camera frames to Stage Output popup (?stage=1) as reliable JPEG DataURLs
         if (stagePopupConnectedRef.current && mediaManagerRef.current && stageBusRef.current) {
           const live = showRef.current.scenes.find((s) => s.id === liveSceneIdRef.current);
-          if (live && typeof createImageBitmap === 'function') {
+          const sentKeys = new Set<string>();
+          if (live) {
             for (const layer of live.layers) {
               if (!layer.visible) continue;
               const mKey = mediaManagerRef.current.getMediaKeyForLayer(layer);
-              if (!mKey) continue;
+              if (!mKey || sentKeys.has(mKey)) continue;
               const src = mediaManagerRef.current.resolveLayerMedia(layer);
               if (!src) continue;
-              void createImageBitmap(src)
-                .then((bmp) => {
-                  stageBusRef.current?.post({
-                    type: 'MEDIA_FRAME',
-                    mediaKey: mKey,
-                    mediaFrame: bmp,
-                    timestamp: Date.now(),
-                  });
-                })
-                .catch(() => {});
+              const dataUrl = mediaManagerRef.current.captureFrameAsDataUrl(src, 640);
+              if (!dataUrl) continue;
+              sentKeys.add(mKey);
+              stageBusRef.current.post({
+                type: 'MEDIA_FRAME',
+                mediaKey: mKey,
+                mediaFrame: dataUrl,
+                timestamp: Date.now(),
+              });
             }
           }
         }
@@ -2249,26 +2320,43 @@ export function MainWorkspace() {
           mediaManagerRef.current?.setAudienceStream(null);
           mediaManagerRef.current?.clearAudiencePeerStreams();
         }}
-        onAdmitPeer={(peerId) => audienceHostRef.current?.admitPeer(peerId)}
+        onAdmitPeer={(peerId) => {
+          audienceHostRef.current?.admitPeer(peerId);
+          const peer = audiencePeers.find((p) => p.peerId === peerId);
+          if (peer) {
+            ensureMobilePeerLayerInStage(peerId, peer.label);
+            announce(`Cámara móvil admitida en Stage: ${peer.label}`);
+          }
+        }}
         onSetLivePeer={(peerId) => {
           const stream = audienceHostRef.current?.setLivePeer(peerId) ?? null;
           mediaManagerRef.current?.setAudienceStream(stream);
+          if (peerId) {
+            const peer = audiencePeers.find((p) => p.peerId === peerId);
+            if (peer && peer.status !== 'live') {
+              ensureMobilePeerLayerInStage(peerId, peer.label);
+              announce(`Cámara móvil enviada a Preview y Stage: ${peer.label}`);
+            }
+          }
         }}
-        onRejectPeer={(peerId) => audienceHostRef.current?.rejectPeer(peerId)}
+        onRejectPeer={(peerId) => {
+          audienceHostRef.current?.rejectPeer(peerId);
+          autoInsertedPeersRef.current.delete(peerId);
+        }}
         onAddAudienceLayer={() => {
-          handleAddLayer('audienceCam');
+          const firstLive = audiencePeers.find((p) => p.status === 'live') ?? audiencePeers[0];
+          if (firstLive) {
+            ensureMobilePeerLayerInStage(firstLive.peerId, firstLive.label);
+            announce(`Capa añadida en Preview y Stage: ${firstLive.label}`);
+          } else {
+            handleAddLayer('audienceCam');
+          }
           setAudienceModalOpen(false);
         }}
         onInsertPeerToStage={(peerId, label) => {
-          const layer = createLayer('audienceCam', {
-            name: label,
-            cameraId: peerId,
-          });
-          mutateEditingLayers((ls) => [layer, ...ls]);
-          setSelectedLayerId(layer.id);
-          setSelectedLayerIds([layer.id]);
+          ensureMobilePeerLayerInStage(peerId, label);
           setAudienceModalOpen(false);
-          announce(`Cámara móvil insertada en Stage: ${label}`);
+          announce(`Cámara móvil visible en Preview y Stage: ${label}`);
         }}
         externalCameras={externalCameras}
         availableDevices={availableVideoDevices}
@@ -2322,15 +2410,21 @@ export function MainWorkspace() {
         onInsertCameraToStage={(cameraId) => {
           const cam = externalCameras.find((c) => c.id === cameraId);
           if (!cam) return;
+          const targetSceneIds = new Set<string>([editingSceneIdRef.current, liveSceneIdRef.current]);
           const layer = createLayer('webcam', {
             name: cam.name,
             cameraId: cam.id,
           });
-          mutateEditingLayers((ls) => [layer, ...ls]);
+          commitShow((prev) => ({
+            ...prev,
+            scenes: prev.scenes.map((sc) =>
+              targetSceneIds.has(sc.id) ? { ...sc, layers: [layer, ...sc.layers] } : sc,
+            ),
+          }));
           setSelectedLayerId(layer.id);
           setSelectedLayerIds([layer.id]);
           setAudienceModalOpen(false);
-          announce(`Cámara insertada en Stage: ${cam.name}`);
+          announce(`Cámara insertada en Preview y Stage: ${cam.name}`);
         }}
         onSetPublicActiveCamera={(cameraId) => {
           setExternalCameras((prev) =>

@@ -12,6 +12,7 @@ const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun2.l.google.com:19302' },
   { urls: 'stun:stun3.l.google.com:19302' },
   { urls: 'stun:stun4.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
   {
     urls: 'turn:eu-0.turn.peerjs.com:3478',
     username: 'peerjs',
@@ -36,8 +37,9 @@ export function generateSessionCode(): string {
 export class AudienceHostSession {
   private peer: import('peerjs').Peer | null = null;
   private code = '';
-  private manualAdmission = true;
+  private manualAdmission = false; // Auto-admit to live by default so mobile camera appears immediately on Stage
   private peers = new Map<string, AudiencePeer>();
+  private peerCalls = new Map<string, import('peerjs').MediaConnection>();
   private peerSeq = 0;
   private onChange: (peers: AudiencePeer[]) => void;
   private onSignalingChange?: (status: SignalingStatus, message?: string) => void;
@@ -94,6 +96,31 @@ export class AudienceHostSession {
     this.peer = null;
   }
 
+  private registerRemoteStream(peerId: string, remoteStream: MediaStream): void {
+    if (remoteStream.getVideoTracks().length === 0) return;
+    const existing = this.peers.get(peerId);
+    if (!existing && this.peers.size >= MAX_AUDIENCE_CAMERAS) {
+      remoteStream.getTracks().forEach((t) => t.stop());
+      try {
+        this.peerCalls.get(peerId)?.close();
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+
+    const label = existing?.label ?? `Móvil #${++this.peerSeq}`;
+    const entry: AudiencePeer = {
+      peerId,
+      label,
+      status: existing?.status ?? (this.manualAdmission ? 'pending' : 'live'),
+      stream: remoteStream,
+      connectedAt: existing?.connectedAt ?? Date.now(),
+    };
+    this.peers.set(peerId, entry);
+    this.emit();
+  }
+
   private async connectPeerSignaling(sessionCode: string): Promise<void> {
     try {
       const { Peer } = await import('peerjs');
@@ -110,7 +137,7 @@ export class AudienceHostSession {
         if (!opened && this.peer === peer) {
           this.onSignalingChange?.(
             'error',
-            'El servidor de señalización WebRTC tarda en responder. El QR sigue activo; pulsa «Reconectar señalización».',
+            'El servidor de señalización WebRTC tarda en responder. El QR sigue activo; pulsa «Reconectar».',
           );
         }
       }, 10000);
@@ -127,6 +154,22 @@ export class AudienceHostSession {
         );
       });
 
+      // DataConnection handshake so mobile phones can verify the host is alive
+      peer.on('connection', (conn) => {
+        conn.on('open', () => {
+          try {
+            conn.send({
+              type: 'HOST_ACK',
+              full: this.peers.size >= MAX_AUDIENCE_CAMERAS,
+              count: this.peers.size,
+              max: MAX_AUDIENCE_CAMERAS,
+            });
+          } catch {
+            // Ignore
+          }
+        });
+      });
+
       peer.on('call', (call) => {
         // Enforce maximum of 4 simultaneous mobile cameras
         if (!this.peers.has(call.peer) && this.peers.size >= MAX_AUDIENCE_CAMERAS) {
@@ -138,35 +181,46 @@ export class AudienceHostSession {
           return;
         }
 
-        call.answer();
-        call.on('stream', (remoteStream) => {
-          const existing = this.peers.get(call.peer);
-          if (!existing && this.peers.size >= MAX_AUDIENCE_CAMERAS) {
-            remoteStream.getTracks().forEach((t) => t.stop());
-            try {
-              call.close();
-            } catch {
-              // Ignore
-            }
-            return;
-          }
+        this.peerCalls.set(call.peer, call);
 
-          const label = existing?.label ?? `Móvil #${++this.peerSeq}`;
-          const entry: AudiencePeer = {
-            peerId: call.peer,
-            label,
-            status: existing?.status ?? (this.manualAdmission ? 'pending' : 'live'),
-            stream: remoteStream,
-            connectedAt: existing?.connectedAt ?? Date.now(),
-          };
-          this.peers.set(call.peer, entry);
-          this.emit();
+        // Answer call without local stream (receive-only video from mobile)
+        call.answer();
+
+        // Standard PeerJS stream event
+        call.on('stream', (remoteStream) => {
+          this.registerRemoteStream(call.peer, remoteStream);
         });
+
+        // Unified-plan RTCPeerConnection ontrack fallback (fixes iOS Safari / Chrome video-only stream drops!)
+        const pc = call.peerConnection;
+        if (pc) {
+          const fallbackStream = new MediaStream();
+          pc.addEventListener('track', (ev) => {
+            if (ev.streams && ev.streams[0]) {
+              this.registerRemoteStream(call.peer, ev.streams[0]);
+            } else if (ev.track) {
+              fallbackStream.addTrack(ev.track);
+              this.registerRemoteStream(call.peer, fallbackStream);
+            }
+          });
+          pc.addEventListener('iceconnectionstatechange', () => {
+            if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') {
+              const prev = this.peers.get(call.peer);
+              if (prev) {
+                prev.stream?.getTracks().forEach((t) => t.stop());
+                this.peers.delete(call.peer);
+                this.peerCalls.delete(call.peer);
+                this.emit();
+              }
+            }
+          });
+        }
 
         call.on('close', () => {
           const prev = this.peers.get(call.peer);
           prev?.stream?.getTracks().forEach((t) => t.stop());
           this.peers.delete(call.peer);
+          this.peerCalls.delete(call.peer);
           this.emit();
         });
       });
@@ -205,7 +259,7 @@ export class AudienceHostSession {
   public admitPeer(peerId: string): void {
     const p = this.peers.get(peerId);
     if (!p) return;
-    p.status = 'available';
+    p.status = 'live';
     this.emit();
   }
 
@@ -235,7 +289,6 @@ export class AudienceHostSession {
     }
     this.emit();
 
-    // Return the most recently active live stream for legacy single-slot fallback
     if (target.status === 'live' && target.stream) {
       return target.stream;
     }
@@ -256,6 +309,12 @@ export class AudienceHostSession {
     if (p?.stream) {
       p.stream.getTracks().forEach((t) => t.stop());
     }
+    try {
+      this.peerCalls.get(peerId)?.close();
+    } catch {
+      // Ignore
+    }
+    this.peerCalls.delete(peerId);
     this.peers.delete(peerId);
     this.emit();
   }
@@ -265,6 +324,14 @@ export class AudienceHostSession {
   }
 
   public stop(notifyIdle = true): void {
+    for (const call of this.peerCalls.values()) {
+      try {
+        call.close();
+      } catch {
+        // Ignore
+      }
+    }
+    this.peerCalls.clear();
     for (const p of this.peers.values()) {
       p.stream?.getTracks().forEach((t) => t.stop());
     }
@@ -282,6 +349,8 @@ export class AudienceHostSession {
 export class AudienceMobileClient {
   private peer: import('peerjs').Peer | null = null;
   private call: import('peerjs').MediaConnection | null = null;
+  private dataConn: import('peerjs').DataConnection | null = null;
+  private iceWatchTimer: number | null = null;
 
   public async connectAndStream(
     sessionCode: string,
@@ -289,7 +358,7 @@ export class AudienceMobileClient {
     onStatus: (state: 'connecting' | 'connected' | 'error', message?: string) => void,
   ): Promise<void> {
     this.disconnect();
-    onStatus('connecting');
+    onStatus('connecting', 'Conectando con el servidor WebRTC...');
     const { Peer } = await import('peerjs');
     const peer = new Peer({
       config: { iceServers: ICE_SERVERS },
@@ -298,13 +367,73 @@ export class AudienceMobileClient {
 
     peer.on('open', () => {
       const targetId = `${PEER_PREFIX}${sessionCode.toUpperCase()}`;
+
+      // Open lightweight data channel to verify host availability & capacity (max 4)
+      const dc = peer.connect(targetId, { reliable: false });
+      this.dataConn = dc;
+      dc.on('data', (payload: unknown) => {
+        const msg = payload as { type?: string; full?: boolean } | null;
+        if (msg?.type === 'HOST_ACK' && msg.full) {
+          this.disconnect();
+          onStatus('error', `La sesión ya alcanzó el máximo de ${MAX_AUDIENCE_CAMERAS} cámaras activas.`);
+        }
+      });
+
       const call = peer.call(targetId, stream);
       this.call = call;
       if (!call) {
-        onStatus('error', 'No se encontró la sesión activa del artista. Comprueba el código QR.');
+        onStatus('error', 'No se encontró la sesión activa del escenario. Comprueba el código QR.');
         return;
       }
-      onStatus('connected');
+
+      let confirmed = false;
+      const markConnected = () => {
+        if (confirmed) return;
+        confirmed = true;
+        if (this.iceWatchTimer !== null) {
+          window.clearTimeout(this.iceWatchTimer);
+          this.iceWatchTimer = null;
+        }
+        onStatus('connected', 'Transmitiendo en directo al escenario');
+      };
+
+      const pc = call.peerConnection;
+      if (pc) {
+        pc.addEventListener('iceconnectionstatechange', () => {
+          const st = pc.iceConnectionState;
+          if (st === 'connected' || st === 'completed') {
+            markConnected();
+          } else if (st === 'failed') {
+            onStatus(
+              'error',
+              'No se pudo establecer el túnel de vídeo WebRTC (red/NAT). Pulsa «Comenzar transmisión» para reintentar.',
+            );
+          } else if (st === 'disconnected') {
+            onStatus('connecting', 'Señal inestable, reconectando...');
+          }
+        });
+        pc.addEventListener('connectionstatechange', () => {
+          if (pc.connectionState === 'connected') {
+            markConnected();
+          }
+        });
+      }
+
+      // Fallback timer: if ICE hasn't reported failure after 3.5s and tracks are live, mark connected;
+      // if still stuck in 'new' after 12s, warn the user clearly.
+      this.iceWatchTimer = window.setTimeout(() => {
+        if (confirmed) return;
+        const st = pc?.iceConnectionState;
+        if (st === 'connected' || st === 'completed' || st === 'checking') {
+          markConnected();
+        } else {
+          onStatus(
+            'error',
+            'Tiempo de espera agotado conectando con el escenario. Verifica que la consola esté abierta y vuelve a intentarlo.',
+          );
+        }
+      }, 12000);
+
       call.on('error', () => {
         onStatus('error', 'Error al conectar con el escenario.');
       });
@@ -318,17 +447,45 @@ export class AudienceMobileClient {
 
     peer.on('error', (err) => {
       if (err.type === 'peer-unavailable') {
-        onStatus('error', 'No se encontró la sesión activa del artista. Comprueba el código QR.');
+        onStatus('error', 'No se encontró la sesión activa del escenario. Escanea el QR actualizado.');
       } else {
-        onStatus('error', 'Error de conexión WebRTC');
+        onStatus('error', `Error de conexión WebRTC (${err.type || 'red'}). Reintenta.`);
       }
     });
   }
 
+  public replaceVideoTrack(newStream: MediaStream): boolean {
+    const pc = this.call?.peerConnection;
+    const newTrack = newStream.getVideoTracks()[0];
+    if (!pc || !newTrack) return false;
+    const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
+    if (!sender) return false;
+    void sender.replaceTrack(newTrack).catch(() => {});
+    return true;
+  }
+
   public disconnect(): void {
-    this.call?.close();
+    if (this.iceWatchTimer !== null) {
+      window.clearTimeout(this.iceWatchTimer);
+      this.iceWatchTimer = null;
+    }
+    try {
+      this.dataConn?.close();
+    } catch {
+      // Ignore
+    }
+    this.dataConn = null;
+    try {
+      this.call?.close();
+    } catch {
+      // Ignore
+    }
     this.call = null;
-    this.peer?.destroy();
+    try {
+      this.peer?.destroy();
+    } catch {
+      // Ignore
+    }
     this.peer = null;
   }
 }

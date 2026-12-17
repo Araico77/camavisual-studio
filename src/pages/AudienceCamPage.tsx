@@ -26,6 +26,8 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const clientRef = useRef<AudienceMobileClient | null>(null);
+  const streamingRef = useRef(false);
+  streamingRef.current = streaming;
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -49,38 +51,88 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
     }
   }, []);
 
+  const acquireCameraStream = useCallback(
+    async (mode: 'environment' | 'user', deviceId?: string): Promise<MediaStream> => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Este navegador móvil no soporta acceso a cámara (requiere HTTPS).');
+      }
+      const attempts: MediaStreamConstraints[] = deviceId
+        ? [
+            {
+              video: {
+                deviceId: { exact: deviceId },
+                width: { ideal: 640 },
+                height: { ideal: 480 },
+                frameRate: { ideal: 24 },
+              },
+              audio: false,
+            },
+            { video: { deviceId: { ideal: deviceId } }, audio: false },
+            { video: true, audio: false },
+          ]
+        : [
+            {
+              video: {
+                facingMode: { ideal: mode },
+                width: { ideal: 640 },
+                height: { ideal: 480 },
+                frameRate: { ideal: 24 },
+              },
+              audio: false,
+            },
+            { video: { facingMode: mode }, audio: false },
+            { video: true, audio: false },
+          ];
+
+      let lastErr: unknown = null;
+      for (const constraints of attempts) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          lastErr = err;
+          if (
+            err instanceof DOMException &&
+            (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')
+          ) {
+            throw err;
+          }
+        }
+      }
+      throw lastErr ?? new Error('No se pudo abrir la cámara.');
+    },
+    [],
+  );
+
   const initCamera = useCallback(
     async (mode: 'environment' | 'user', deviceId?: string) => {
-      stopCamera();
-      setCamStatus('requesting');
-      setStatusLabel('Solicitando acceso a la cámara…');
+      const prevStream = streamRef.current;
+      setCamStatus(streamingRef.current ? 'live' : 'requesting');
+      if (!streamingRef.current) {
+        setStatusLabel('Solicitando acceso a la cámara…');
+      }
       setErrorMsg(null);
       try {
-        const videoConstraints: MediaTrackConstraints = deviceId
-          ? {
-              deviceId: { exact: deviceId },
-              width: { ideal: 640 },
-              height: { ideal: 480 },
-              frameRate: { ideal: 24, max: 24 },
-            }
-          : {
-              facingMode: { ideal: mode },
-              width: { ideal: 640 },
-              height: { ideal: 480 },
-              frameRate: { ideal: 24, max: 24 },
-            };
-
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: videoConstraints,
-          audio: false,
-        });
+        // Release old track before opening another lens (required on most Android/iOS devices)
+        prevStream?.getTracks().forEach((t) => t.stop());
+        const stream = await acquireCameraStream(mode, deviceId);
         streamRef.current = stream;
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          await videoRef.current.play();
+          videoRef.current.muted = true;
+          videoRef.current.playsInline = true;
+          await videoRef.current.play().catch(() => {});
         }
-        setCamStatus('ready');
-        setStatusLabel('Listo para transmitir');
+
+        // If already streaming to Stage, hot-swap the WebRTC video track seamlessly
+        if (streamingRef.current && clientRef.current) {
+          clientRef.current.replaceVideoTrack(stream);
+          setCamStatus('live');
+          setStatusLabel('Transmitiendo en directo al escenario');
+        } else {
+          setCamStatus('ready');
+          setStatusLabel('Listo para transmitir');
+        }
         await refreshDeviceList();
       } catch (err) {
         setCamStatus('error');
@@ -89,22 +141,36 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
           setErrorMsg('La cámara está ocupada por otra aplicación.');
         } else if (err instanceof DOMException && err.name === 'NotFoundError') {
           setErrorMsg('No se ha detectado ninguna cámara disponible.');
-        } else {
+        } else if (err instanceof DOMException && err.name === 'NotAllowedError') {
           setErrorMsg('Permiso de cámara denegado.');
+        } else {
+          setErrorMsg(err instanceof Error ? err.message : 'No se pudo iniciar la cámara.');
         }
       }
     },
-    [stopCamera, refreshDeviceList],
+    [acquireCameraStream, refreshDeviceList],
   );
 
+  // Create/destroy WebRTC client once per page lifecycle (never drop stream when flipping camera)
   useEffect(() => {
     clientRef.current = new AudienceMobileClient();
-    void initCamera(facingMode, selectedDeviceId || undefined);
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && videoRef.current && streamRef.current) {
+        void videoRef.current.play().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
     return () => {
+      document.removeEventListener('visibilitychange', onVis);
       clientRef.current?.disconnect();
       stopCamera();
     };
-  }, [initCamera, stopCamera, facingMode, selectedDeviceId]);
+  }, [stopCamera]);
+
+  // Switch camera lens cleanly
+  useEffect(() => {
+    void initCamera(facingMode, selectedDeviceId || undefined);
+  }, [initCamera, facingMode, selectedDeviceId]);
 
   const handleFlipCamera = () => {
     setSelectedDeviceId('');
@@ -119,7 +185,7 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
       setStatusLabel('Listo para transmitir');
       return;
     }
-    if (!streamRef.current) {
+    if (!streamRef.current || streamRef.current.getVideoTracks().every((t) => t.readyState === 'ended')) {
       await initCamera(facingMode, selectedDeviceId || undefined);
       if (!streamRef.current) return;
     }
@@ -127,14 +193,15 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
     await clientRef.current?.connectAndStream(sessionCode, streamRef.current, (state, msg) => {
       if (state === 'connecting') {
         setCamStatus('connecting');
-        setStatusLabel('Conectando con el escenario...');
+        setStatusLabel(msg || 'Conectando con el escenario...');
       } else if (state === 'connected') {
         setStreaming(true);
         setCamStatus('live');
-        setStatusLabel('Disponible · Conectado');
+        setStatusLabel(msg || 'Transmitiendo en directo al escenario');
       } else {
         setStreaming(false);
         setCamStatus('error');
+        setStatusLabel('Error de conexión');
         setErrorMsg(msg || 'Error al conectar con el escenario.');
       }
     });
@@ -165,9 +232,16 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
           <video
             ref={videoRef}
             muted
+            autoPlay
             playsInline
             className="h-full w-full object-cover"
           />
+          {camStatus === 'live' && (
+            <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-[2px] border border-[#FF2A1A] bg-[#5E0B10]/90 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-white">
+              <span className="h-2 w-2 rounded-full bg-[#FF2A1A] animate-pulse" />
+              EN DIRECTO
+            </span>
+          )}
           {camStatus === 'error' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#070707]/95 p-6 text-center">
               <img
@@ -184,13 +258,13 @@ export function AudienceCamPage({ sessionCode }: AudienceCamPageProps) {
                 className="ds-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-4 py-2 text-xs font-bold uppercase tracking-[0.08em]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reintentar permiso</span>
+                <span>Reintentar cámara</span>
               </button>
             </div>
           )}
         </div>
         <div className="flex items-center justify-between border-t border-white/12 bg-[#0D0D0F] px-3 py-2 text-[11px] text-[#A9A5A0]">
-          <span className="ds-tabular">640×480 · 15–24 FPS · Solo vídeo</span>
+          <span className="ds-tabular">640×480 · 24 FPS · Solo vídeo · Hasta 4 cámaras</span>
           <span className="font-bold uppercase tracking-[0.08em] text-[#F4F1EC]">
             {devices.find((d) => d.deviceId === selectedDeviceId)?.label ||
               (facingMode === 'environment' ? 'Cámara Trasera' : 'Cámara Frontal')}

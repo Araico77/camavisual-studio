@@ -15,6 +15,78 @@ export interface VideoInputDeviceInfo {
 
 const MAX_CONCURRENT_CAMERAS = 4;
 
+/**
+ * Ensures live WebRTC / camera / screen <video> elements stay mounted inside an
+ * invisible in-DOM sink so Chromium, Edge, and WebKit NEVER suspend hardware
+ * decoding when modals close or while rendering into WebGL textures.
+ */
+function ensureHiddenMediaSink(): HTMLDivElement | null {
+  if (typeof document === 'undefined' || !document.body) return null;
+  let sink = document.getElementById('cv-live-media-sink') as HTMLDivElement | null;
+  if (!sink) {
+    sink = document.createElement('div');
+    sink.id = 'cv-live-media-sink';
+    sink.setAttribute('aria-hidden', 'true');
+    sink.style.position = 'fixed';
+    sink.style.left = '-9999px';
+    sink.style.bottom = '0';
+    sink.style.width = '2px';
+    sink.style.height = '2px';
+    sink.style.opacity = '0.001';
+    sink.style.pointerEvents = 'none';
+    sink.style.overflow = 'hidden';
+    sink.style.zIndex = '-1';
+    document.body.appendChild(sink);
+  }
+  return sink;
+}
+
+function createMountedStreamVideo(stream: MediaStream): HTMLVideoElement {
+  const vid = document.createElement('video');
+  vid.muted = true;
+  vid.autoplay = true;
+  vid.playsInline = true;
+  vid.setAttribute('muted', '');
+  vid.setAttribute('autoplay', '');
+  vid.setAttribute('playsinline', '');
+  vid.width = 640;
+  vid.height = 480;
+  vid.style.width = '2px';
+  vid.style.height = '2px';
+  vid.srcObject = stream;
+
+  const sink = ensureHiddenMediaSink();
+  if (sink) {
+    sink.appendChild(vid);
+  }
+
+  const tryPlay = () => {
+    void vid.play().catch(() => {});
+  };
+  vid.addEventListener('loadedmetadata', tryPlay);
+  vid.addEventListener('canplay', tryPlay);
+  tryPlay();
+
+  return vid;
+}
+
+function unmountStreamVideo(vid: HTMLVideoElement | null): void {
+  if (!vid) return;
+  try {
+    vid.pause();
+    vid.srcObject = null;
+    if (vid.parentNode) {
+      vid.parentNode.removeChild(vid);
+    }
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+function isVideoFrameReady(v: HTMLVideoElement | null | undefined): v is HTMLVideoElement {
+  return Boolean(v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0);
+}
+
 export class MediaSourceManager {
   private webcamStream: MediaStream | null = null;
   private webcamVideo: HTMLVideoElement | null = null;
@@ -31,6 +103,8 @@ export class MediaSourceManager {
 
   private imageCache = new Map<string, HTMLImageElement>();
   private videoCache = new Map<string, HTMLVideoElement>();
+  private bridgeCanvas: HTMLCanvasElement | null = null;
+  private bridgeCtx: CanvasRenderingContext2D | null = null;
 
   public async enumerateVideoDevices(): Promise<VideoInputDeviceInfo[]> {
     if (!navigator.mediaDevices?.enumerateDevices) return [];
@@ -80,19 +154,24 @@ export class MediaSourceManager {
     }
 
     try {
-      const videoConstraints: MediaTrackConstraints = deviceId
-        ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-        : { width: { ideal: 1280 }, height: { ideal: 720 } };
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraints,
-        audio: false,
-      });
+      let stream: MediaStream;
+      try {
+        const videoConstraints: MediaTrackConstraints = deviceId
+          ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          : { width: { ideal: 1280 }, height: { ideal: 720 } };
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraints,
+          audio: false,
+        });
+      } catch {
+        // Fallback for devices that reject ideal 720p or exact deviceId
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: deviceId ? { deviceId: { ideal: deviceId } } : true,
+          audio: false,
+        });
+      }
 
-      const vid = document.createElement('video');
-      vid.srcObject = stream;
-      vid.muted = true;
-      vid.playsInline = true;
-      await vid.play();
+      const vid = createMountedStreamVideo(stream);
 
       const track = stream.getVideoTracks()[0];
       if (track) {
@@ -124,8 +203,7 @@ export class MediaSourceManager {
       t.onended = null;
       t.stop();
     });
-    rt.video.pause();
-    rt.video.srcObject = null;
+    unmountStreamVideo(rt.video);
     this.externalCameras.delete(cameraId);
   }
 
@@ -158,17 +236,17 @@ export class MediaSourceManager {
       return false;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false,
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       this.webcamStream = stream;
-      const vid = document.createElement('video');
-      vid.srcObject = stream;
-      vid.muted = true;
-      vid.playsInline = true;
-      await vid.play();
-      this.webcamVideo = vid;
+      this.webcamVideo = createMountedStreamVideo(stream);
       return true;
     } catch (err) {
       this.stopWebcam();
@@ -181,11 +259,8 @@ export class MediaSourceManager {
       this.webcamStream.getTracks().forEach((t) => t.stop());
       this.webcamStream = null;
     }
-    if (this.webcamVideo) {
-      this.webcamVideo.pause();
-      this.webcamVideo.srcObject = null;
-      this.webcamVideo = null;
-    }
+    unmountStreamVideo(this.webcamVideo);
+    this.webcamVideo = null;
   }
 
   public getWebcamVideo(): HTMLVideoElement | null {
@@ -203,12 +278,7 @@ export class MediaSourceManager {
         audio: false,
       });
       this.screenStream = stream;
-      const vid = document.createElement('video');
-      vid.srcObject = stream;
-      vid.muted = true;
-      vid.playsInline = true;
-      await vid.play();
-      this.screenVideo = vid;
+      this.screenVideo = createMountedStreamVideo(stream);
 
       const track = stream.getVideoTracks()[0];
       if (track) {
@@ -226,11 +296,8 @@ export class MediaSourceManager {
       this.screenStream.getTracks().forEach((t) => t.stop());
       this.screenStream = null;
     }
-    if (this.screenVideo) {
-      this.screenVideo.pause();
-      this.screenVideo.srcObject = null;
-      this.screenVideo = null;
-    }
+    unmountStreamVideo(this.screenVideo);
+    this.screenVideo = null;
   }
 
   public getScreenVideo(): HTMLVideoElement | null {
@@ -238,24 +305,22 @@ export class MediaSourceManager {
   }
 
   public setAudienceStream(stream: MediaStream | null): void {
-    this.audienceStream = stream;
-    if (!stream) {
-      if (this.audienceVideo) {
-        this.audienceVideo.pause();
-        this.audienceVideo.srcObject = null;
-        this.audienceVideo = null;
-      }
+    if (this.audienceStream === stream && this.audienceVideo) {
+      void this.audienceVideo.play().catch(() => {});
       return;
     }
-    const vid = document.createElement('video');
-    vid.srcObject = stream;
-    vid.muted = true;
-    vid.playsInline = true;
-    void vid.play().catch(() => {});
-    this.audienceVideo = vid;
+    this.audienceStream = stream;
+    unmountStreamVideo(this.audienceVideo);
+    this.audienceVideo = null;
+    if (!stream) return;
+    this.audienceVideo = createMountedStreamVideo(stream);
   }
 
   public getAudienceVideo(): HTMLVideoElement | null {
+    if (isVideoFrameReady(this.audienceVideo)) return this.audienceVideo;
+    for (const rec of this.audiencePeerVideos.values()) {
+      if (isVideoFrameReady(rec.video)) return rec.video;
+    }
     return this.audienceVideo;
   }
 
@@ -269,22 +334,21 @@ export class MediaSourceManager {
       if (!p.stream) continue;
       activeIds.add(p.peerId);
       const existing = this.audiencePeerVideos.get(p.peerId);
-      if (existing && existing.stream === p.stream) continue;
-      if (existing) {
-        existing.video.pause();
-        existing.video.srcObject = null;
+      if (existing && existing.stream === p.stream) {
+        if (existing.video.paused) {
+          void existing.video.play().catch(() => {});
+        }
+        continue;
       }
-      const vid = document.createElement('video');
-      vid.srcObject = p.stream;
-      vid.muted = true;
-      vid.playsInline = true;
-      void vid.play().catch(() => {});
+      if (existing) {
+        unmountStreamVideo(existing.video);
+      }
+      const vid = createMountedStreamVideo(p.stream);
       this.audiencePeerVideos.set(p.peerId, { stream: p.stream, video: vid });
     }
     for (const [id, rec] of Array.from(this.audiencePeerVideos.entries())) {
       if (!activeIds.has(id)) {
-        rec.video.pause();
-        rec.video.srcObject = null;
+        unmountStreamVideo(rec.video);
         this.audiencePeerVideos.delete(id);
       }
     }
@@ -292,22 +356,72 @@ export class MediaSourceManager {
 
   public clearAudiencePeerStreams(): void {
     for (const rec of this.audiencePeerVideos.values()) {
-      rec.video.pause();
-      rec.video.srcObject = null;
+      unmountStreamVideo(rec.video);
     }
     this.audiencePeerVideos.clear();
   }
 
   /**
+   * Captures a live media TexImageSource as a compact JPEG DataURL string so
+   * BroadcastChannel can reliably sync live mobile/webcam/screen/video frames
+   * to StageOutputPage (?stage=1) across all browsers without DataCloneError.
+   */
+  public captureFrameAsDataUrl(source: TexImageSource, maxWidth = 640): string | null {
+    let srcW = 0;
+    let srcH = 0;
+    if (source instanceof HTMLVideoElement) {
+      if (!isVideoFrameReady(source)) return null;
+      srcW = source.videoWidth;
+      srcH = source.videoHeight;
+    } else if (source instanceof HTMLImageElement) {
+      if (!source.complete || source.naturalWidth === 0) return null;
+      srcW = source.naturalWidth;
+      srcH = source.naturalHeight;
+    } else if (source instanceof HTMLCanvasElement) {
+      srcW = source.width;
+      srcH = source.height;
+    } else if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap) {
+      srcW = source.width;
+      srcH = source.height;
+    }
+    if (srcW <= 0 || srcH <= 0) return null;
+
+    const scale = Math.min(1, maxWidth / srcW);
+    const dstW = Math.max(64, Math.round(srcW * scale));
+    const dstH = Math.max(48, Math.round(srcH * scale));
+
+    if (!this.bridgeCanvas) {
+      this.bridgeCanvas = document.createElement('canvas');
+      this.bridgeCtx = this.bridgeCanvas.getContext('2d');
+    }
+    if (!this.bridgeCtx) return null;
+    if (this.bridgeCanvas.width !== dstW || this.bridgeCanvas.height !== dstH) {
+      this.bridgeCanvas.width = dstW;
+      this.bridgeCanvas.height = dstH;
+    }
+    try {
+      this.bridgeCtx.drawImage(source as CanvasImageSource, 0, 0, dstW, dstH);
+      return this.bridgeCanvas.toDataURL('image/jpeg', 0.78);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Used by StageOutputPage (?stage=1) to receive live video/screen/camera frames synced from Console.
+   * Double-buffers decoded Images so frames NEVER flicker black while decoding.
    */
   public setRemoteFrame(mediaKey: string, frame: ImageBitmap | string): void {
-    const prev = this.remoteFrames.get(mediaKey);
     if (typeof frame === 'string') {
-      const img = prev instanceof HTMLImageElement ? prev : new Image();
-      img.src = frame;
-      this.remoteFrames.set(mediaKey, img);
+      const nextImg = new Image();
+      nextImg.onload = () => {
+        if (nextImg.naturalWidth > 0 && nextImg.naturalHeight > 0) {
+          this.remoteFrames.set(mediaKey, nextImg);
+        }
+      };
+      nextImg.src = frame;
     } else {
+      const prev = this.remoteFrames.get(mediaKey);
       if (prev && typeof (prev as ImageBitmap).close === 'function') {
         try {
           (prev as ImageBitmap).close();
@@ -320,7 +434,7 @@ export class MediaSourceManager {
   }
 
   /**
-   * Keeps all playing video streams active across fullscreen transitions.
+   * Keeps all playing video streams active across fullscreen transitions and modal closes.
    */
   public ensureVideosPlaying(): void {
     const list: (HTMLVideoElement | null)[] = [
@@ -334,7 +448,7 @@ export class MediaSourceManager {
       ...Array.from(this.videoCache.values()),
     ];
     for (const v of list) {
-      if (v && v.paused && !v.ended && v.readyState >= 2) {
+      if (v && v.paused && !v.ended) {
         void v.play().catch(() => {});
       }
     }
@@ -357,29 +471,29 @@ export class MediaSourceManager {
     if (layer.generator === 'webcam') {
       if (layer.cameraId) {
         const ext = this.externalCameras.get(layer.cameraId);
-        if (ext && !ext.paused && ext.video.readyState >= 2) return ext.video;
+        if (ext && !ext.paused && isVideoFrameReady(ext.video)) return ext.video;
         const remote = this.remoteFrames.get(`camera:${layer.cameraId}`);
         if (remote) return remote;
       }
-      if (this.webcamVideo && this.webcamVideo.readyState >= 2) return this.webcamVideo;
+      if (isVideoFrameReady(this.webcamVideo)) return this.webcamVideo;
       return this.remoteFrames.get('webcam') ?? null;
     }
     if (layer.generator === 'screenCapture') {
-      if (this.screenVideo && this.screenVideo.readyState >= 2) return this.screenVideo;
+      if (isVideoFrameReady(this.screenVideo)) return this.screenVideo;
       return this.remoteFrames.get('screenCapture') ?? null;
     }
     if (layer.generator === 'audienceCam') {
       if (layer.cameraId) {
         const mobilePeer = this.audiencePeerVideos.get(layer.cameraId);
-        if (mobilePeer && mobilePeer.video.readyState >= 2) return mobilePeer.video;
+        if (mobilePeer && isVideoFrameReady(mobilePeer.video)) return mobilePeer.video;
         const ext = this.externalCameras.get(layer.cameraId);
-        if (ext && !ext.paused && ext.video.readyState >= 2) return ext.video;
+        if (ext && !ext.paused && isVideoFrameReady(ext.video)) return ext.video;
         const remote = this.remoteFrames.get(`camera:${layer.cameraId}`);
         if (remote) return remote;
       }
-      if (this.audienceVideo && this.audienceVideo.readyState >= 2) return this.audienceVideo;
+      if (isVideoFrameReady(this.audienceVideo)) return this.audienceVideo;
       for (const peer of this.audiencePeerVideos.values()) {
-        if (peer.video.readyState >= 2) return peer.video;
+        if (isVideoFrameReady(peer.video)) return peer.video;
       }
       return this.remoteFrames.get('audienceCam') ?? null;
     }
@@ -403,12 +517,16 @@ export class MediaSourceManager {
         vid.loop = true;
         vid.muted = true;
         vid.playsInline = true;
+        vid.setAttribute('muted', '');
+        vid.setAttribute('playsinline', '');
+        const sink = ensureHiddenMediaSink();
+        if (sink) sink.appendChild(vid);
         void vid.play().catch(() => {});
         this.videoCache.set(layer.videoUrl, vid);
       } else if (vid.paused && !vid.ended && vid.readyState >= 2) {
         void vid.play().catch(() => {});
       }
-      if (vid.readyState >= 2) return vid;
+      if (isVideoFrameReady(vid)) return vid;
       return this.remoteFrames.get(`video:${layer.id}`) ?? null;
     }
     return null;
@@ -423,7 +541,7 @@ export class MediaSourceManager {
       this.stopExternalCamera(id);
     }
     for (const v of this.videoCache.values()) {
-      v.pause();
+      unmountStreamVideo(v);
       v.src = '';
     }
     for (const frame of this.remoteFrames.values()) {
