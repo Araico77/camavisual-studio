@@ -131,7 +131,27 @@ export type GeneratorId =
   | `meteo_${string}`
   | `foco_${string}`;
 
+export type FxCategory =
+  | 'Básicos'
+  | 'Luz'
+  | 'Cámara'
+  | 'Color'
+  | 'Retro'
+  | 'Glitch'
+  | 'Distorsión'
+  | 'Partículas'
+  | 'Naturaleza'
+  | 'Texturas'
+  | 'Transiciones'
+  | 'Desenfoque'
+  | 'Movimiento'
+  | 'Superposiciones'
+  | 'Tiempo'
+  | 'Estilizados'
+  | 'Reactivos al audio';
+
 export type PostFxId =
+  // Legacy 22 Post-FX (100% backward compatible)
   | 'shapeMask'
   | 'kaleidoscope'
   | 'glitch'
@@ -153,7 +173,142 @@ export type PostFxId =
   | 'sobelGlow'
   | 'halftone'
   | 'vhs'
-  | 'invertThreshold';
+  | 'invertThreshold'
+  // 1. Básicos
+  | 'fx_brillo'
+  | 'fx_contraste'
+  | 'fx_saturacion'
+  | 'fx_exposicion'
+  | 'fx_opacidad'
+  | 'fx_mezcla_capas'
+  // 2. Luz
+  | 'fx_light_leak'
+  | 'fx_lens_flare'
+  | 'fx_halation'
+  | 'fx_destello'
+  | 'fx_rayos_luz'
+  | 'fx_parpadeo_suave'
+  // 3. Cámara
+  | 'fx_shake'
+  | 'fx_zoom_lento'
+  | 'fx_dolly'
+  | 'fx_encuadre'
+  | 'fx_handheld'
+  // 4. Color
+  | 'fx_duotono'
+  | 'fx_triada'
+  | 'fx_lut_simulada'
+  | 'fx_temperatura'
+  | 'fx_tinte'
+  | 'fx_blanco_negro'
+  | 'fx_posterizacion'
+  // 5. Retro
+  | 'fx_super8'
+  | 'fx_scanlines'
+  | 'fx_aberracion_cromatica'
+  | 'fx_saltos_fotograma'
+  | 'fx_papel_viejo'
+  // 6. Glitch
+  | 'fx_rgb_split'
+  | 'fx_bloqueo_digital'
+  | 'fx_corrupcion_datos'
+  | 'fx_desplazamiento_h'
+  | 'fx_pixel_sorting'
+  | 'fx_ruido_digital'
+  // 7. Distorsión
+  | 'fx_ondas'
+  | 'fx_bulge'
+  | 'fx_displacement'
+  // 8. Partículas
+  | 'fx_part_polvo'
+  | 'fx_part_chispas'
+  | 'fx_part_confeti'
+  | 'fx_part_bokeh'
+  | 'fx_part_brasas'
+  | 'fx_part_nieve'
+  | 'fx_part_lluvia'
+  // 9. Naturaleza
+  | 'fx_nat_humo'
+  | 'fx_nat_niebla'
+  | 'fx_nat_nubes'
+  | 'fx_nat_fuego'
+  | 'fx_nat_agua'
+  | 'fx_nat_hojas'
+  | 'fx_nat_arena'
+  // 10. Texturas
+  | 'fx_tex_papel'
+  | 'fx_tex_yeso'
+  | 'fx_tex_metal'
+  | 'fx_tex_cristal'
+  | 'fx_tex_tela'
+  | 'fx_tex_ruido_organico'
+  // 11. Transiciones
+  | 'fx_tr_fundido'
+  | 'fx_tr_barrido'
+  | 'fx_tr_zoom'
+  | 'fx_tr_glitch'
+  | 'fx_tr_light_leak'
+  | 'fx_tr_cortinilla'
+  | 'fx_tr_flash'
+  // 12. Desenfoque
+  | 'fx_blur_gaussian'
+  | 'fx_blur_motion'
+  | 'fx_blur_tilt_shift'
+  | 'fx_blur_bokeh'
+  // 13. Movimiento
+  | 'fx_mov_zoom_pulse'
+  | 'fx_mov_rotacion'
+  | 'fx_mov_oscilacion'
+  | 'fx_mov_deriva'
+  | 'fx_mov_orbita'
+  | 'fx_mov_rebote'
+  // 14. Superposiciones
+  | 'fx_ov_film_grain'
+  | 'fx_ov_dust'
+  | 'fx_ov_scratches'
+  | 'fx_ov_light_leaks'
+  | 'fx_ov_vignette'
+  | 'fx_ov_bokeh'
+  | 'fx_ov_lens_dirt'
+  // 15. Tiempo
+  | 'fx_time_slow_motion'
+  | 'fx_time_speed_ramp'
+  | 'fx_time_freeze_frame'
+  | 'fx_time_reverse'
+  | 'fx_time_loop'
+  | 'fx_time_stutter'
+  // 16. Estilizados
+  | 'fx_sty_cartoon'
+  | 'fx_sty_sketch'
+  | 'fx_sty_ascii'
+  | 'fx_sty_neon'
+  | 'fx_sty_watercolor'
+  | 'fx_sty_pixel_art'
+  // 17. Reactivos al audio
+  | 'fx_aud_pulse_graves'
+  | 'fx_aud_onda_frecuencia'
+  | 'fx_aud_destello_beat'
+  | 'fx_aud_escala_amplitud'
+  | 'fx_aud_color_energia';
+
+export interface FlagFxConfig {
+  windStrength: number; // 0..2
+  windDirection: number; // -180..180 deg (0 = left pinned, blowing right)
+  speed: number; // 0.1..4
+  turbulence: number; // 0..1
+  stiffness: number; // 0..1
+  amplitude: number; // 0..1
+  frequency: number; // 0.5..4
+  damping: number; // 0..1
+  folds: number; // 1..8
+}
+
+export interface FxPreset {
+  id: string;
+  name: string;
+  fx: Omit<PostFxInstance, 'id'>[];
+  createdAt: number;
+}
 
 export type BlendMode =
   | 'normal'
@@ -320,6 +475,9 @@ export interface PostFxInstance {
   amount: number; // 0..1
   paramA: number; // 0..1
   paramB: number; // 0..1
+  speed?: number; // 0.1..4 (default 1)
+  blendMode?: BlendMode; // default 'normal'
+  flagConfig?: FlagFxConfig;
 }
 
 export type ColorMode =
@@ -388,6 +546,13 @@ export interface Layer {
   mediaUrl?: string;
   videoUrl?: string;
   mediaName?: string;
+  previewUrl?: string;
+  thumbnailUrl?: string;
+  previewStatus?: 'loading' | 'ready' | 'error' | 'empty' | 'unsupported';
+  previewError?: string;
+  mediaFit?: 'contain' | 'cover';
+  mediaNaturalWidth?: number;
+  mediaNaturalHeight?: number;
   audiencePeerId?: string;
   cameraId?: string;
   locked?: boolean;
@@ -573,8 +738,16 @@ export interface GeneratorMeta {
 export interface PostFxMeta {
   id: PostFxId;
   label: string;
+  category: FxCategory;
+  kind: string;
+  shaderGroup: 'core' | 'ext' | 'flag';
+  shaderIndex: number;
   paramALabel: string;
   paramBLabel: string;
+  defaultAmount?: number;
+  defaultSpeed?: number;
+  defaultBlendMode?: BlendMode;
+  description?: string;
 }
 
 export interface StageSyncMessage {

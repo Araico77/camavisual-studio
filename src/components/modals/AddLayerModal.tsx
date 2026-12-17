@@ -275,7 +275,8 @@ export function AddLayerModal({
         const newestUpload = uploadedAssets[0];
         const firstGen = GENERATORS[0];
         const src =
-          (newestUpload && (newestUpload.kind === 'image' ? newestUpload.objectUrl : newestUpload.posterUrl)) ||
+          (newestUpload &&
+            (newestUpload.previewUrl || newestUpload.thumbnailUrl || newestUpload.posterUrl || (newestUpload.kind === 'image' ? newestUpload.objectUrl : null))) ||
           (firstGen ? genPreviews[firstGen.id] ?? null : null);
         return {
           src,
@@ -297,7 +298,11 @@ export function AddLayerModal({
       const newestUpload = catUploads[0];
       let src: string | null = null;
       if (newestUpload && newestUpload.status === 'ready') {
-        src = newestUpload.kind === 'image' ? newestUpload.objectUrl : newestUpload.posterUrl;
+        src =
+          newestUpload.previewUrl ||
+          newestUpload.thumbnailUrl ||
+          newestUpload.posterUrl ||
+          (newestUpload.kind === 'image' ? newestUpload.objectUrl : null);
       }
       if (!src) {
         for (const g of catGens) {
@@ -456,10 +461,12 @@ export function AddLayerModal({
               Generando vista...
             </span>
           </>
-        ) : asset.status === 'error' ? (
+        ) : asset.status === 'error' || asset.status === 'unsupported' ? (
           <>
             <AlertTriangle className="h-5 w-5 text-[#FF4D4D]" aria-hidden="true" />
-            <span className="text-[10px] text-[#FF4D4D]">Vista no disponible</span>
+            <span className="text-[10px] text-[#FF4D4D]">
+              {asset.status === 'unsupported' ? 'Formato no compatible' : 'Vista no disponible'}
+            </span>
           </>
         ) : asset.kind === 'video' ? (
           <>
@@ -485,10 +492,11 @@ export function AddLayerModal({
 
     return (
       <div className={`relative ${heightClass} w-full overflow-hidden border-b border-white/10 bg-[#070707]`}>
-        {asset.kind === 'image' && asset.status === 'ready' ? (
+        {(asset.kind === 'image' || asset.kind === 'svg' || asset.kind === 'gif') && asset.status === 'ready' ? (
           <SafePreviewImage
-            src={asset.objectUrl}
+            src={asset.previewUrl || asset.thumbnailUrl || asset.objectUrl}
             alt={`Previsualización de ${asset.name}`}
+            className={asset.kind === 'svg' ? 'h-full w-full object-contain p-1' : 'h-full w-full object-cover'}
             fallback={fallbackPlaceholder}
           />
         ) : asset.kind === 'video' && asset.status === 'ready' ? (
@@ -543,7 +551,13 @@ export function AddLayerModal({
                   : 'border-[#FF4D4D]/70 bg-[#5E0B10]/90 text-[#F4F1EC]'
             }`}
           >
-            {asset.status === 'ready' ? 'Listo' : asset.status === 'loading' ? 'Cargando' : 'Error'}
+            {asset.status === 'ready'
+              ? 'Listo'
+              : asset.status === 'loading'
+                ? 'Cargando'
+                : asset.status === 'unsupported'
+                  ? 'No compatible'
+                  : 'Error'}
           </span>
         </div>
       </div>
@@ -1176,9 +1190,9 @@ export function AddLayerModal({
               </button>
             </div>
             <div className="flex max-h-[65vh] items-center justify-center bg-[#070707] p-3">
-              {lightboxAsset.kind === 'image' ? (
+              {lightboxAsset.kind === 'image' || lightboxAsset.kind === 'svg' || lightboxAsset.kind === 'gif' ? (
                 <SafePreviewImage
-                  src={lightboxAsset.objectUrl}
+                  src={lightboxAsset.previewUrl || lightboxAsset.objectUrl}
                   alt={lightboxAsset.name}
                   className="max-h-[60vh] w-auto object-contain"
                   fallback={

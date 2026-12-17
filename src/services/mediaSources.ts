@@ -497,39 +497,82 @@ export class MediaSourceManager {
       }
       return this.remoteFrames.get('audienceCam') ?? null;
     }
-    if (layer.generator === 'image' && layer.mediaUrl) {
-      let img = this.imageCache.get(layer.mediaUrl);
-      if (!img) {
-        img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.src = layer.mediaUrl;
-        this.imageCache.set(layer.mediaUrl, img);
+    if (layer.generator === 'image') {
+      const effectiveUrl = layer.mediaUrl || layer.previewUrl || layer.thumbnailUrl;
+      if (effectiveUrl) {
+        let img = this.imageCache.get(effectiveUrl);
+        if (!img) {
+          img = new Image();
+          if (/^https?:\/\//i.test(effectiveUrl)) {
+            img.crossOrigin = 'anonymous';
+          }
+          img.src = effectiveUrl;
+          this.imageCache.set(effectiveUrl, img);
+        }
+        if (img.complete && img.naturalWidth > 0) return img;
       }
-      if (img.complete && img.naturalWidth > 0) return img;
       return this.remoteFrames.get(`image:${layer.id}`) ?? null;
     }
-    if (layer.generator === 'video' && layer.videoUrl) {
-      let vid = this.videoCache.get(layer.videoUrl);
-      if (!vid) {
-        vid = document.createElement('video');
-        vid.crossOrigin = 'anonymous';
-        vid.src = layer.videoUrl;
-        vid.loop = true;
-        vid.muted = true;
-        vid.playsInline = true;
-        vid.setAttribute('muted', '');
-        vid.setAttribute('playsinline', '');
-        const sink = ensureHiddenMediaSink();
-        if (sink) sink.appendChild(vid);
-        void vid.play().catch(() => {});
-        this.videoCache.set(layer.videoUrl, vid);
-      } else if (vid.paused && !vid.ended && vid.readyState >= 2) {
-        void vid.play().catch(() => {});
+    if (layer.generator === 'video') {
+      if (layer.videoUrl) {
+        let vid = this.videoCache.get(layer.videoUrl);
+        if (!vid) {
+          vid = document.createElement('video');
+          if (/^https?:\/\//i.test(layer.videoUrl)) {
+            vid.crossOrigin = 'anonymous';
+          }
+          vid.src = layer.videoUrl;
+          vid.loop = true;
+          vid.muted = true;
+          vid.autoplay = true;
+          vid.playsInline = true;
+          vid.setAttribute('muted', '');
+          vid.setAttribute('autoplay', '');
+          vid.setAttribute('playsinline', '');
+          const sink = ensureHiddenMediaSink();
+          if (sink) sink.appendChild(vid);
+          void vid.play().catch(() => {});
+          this.videoCache.set(layer.videoUrl, vid);
+        } else if (vid.paused && !vid.ended && vid.readyState >= 2) {
+          void vid.play().catch(() => {});
+        }
+        if (isVideoFrameReady(vid)) return vid;
       }
-      if (isVideoFrameReady(vid)) return vid;
+      // Immediate poster/thumbnail fallback while video decodes or after reload
+      const thumbUrl = layer.previewUrl || layer.thumbnailUrl;
+      if (thumbUrl) {
+        let img = this.imageCache.get(thumbUrl);
+        if (!img) {
+          img = new Image();
+          if (/^https?:\/\//i.test(thumbUrl)) img.crossOrigin = 'anonymous';
+          img.src = thumbUrl;
+          this.imageCache.set(thumbUrl, img);
+        }
+        if (img.complete && img.naturalWidth > 0) return img;
+      }
       return this.remoteFrames.get(`video:${layer.id}`) ?? null;
     }
     return null;
+  }
+
+  public invalidateMediaUrl(url: string | null | undefined): void {
+    if (!url) return;
+    const vid = this.videoCache.get(url);
+    if (vid) {
+      unmountStreamVideo(vid);
+      vid.src = '';
+      this.videoCache.delete(url);
+    }
+    if (this.imageCache.has(url)) {
+      this.imageCache.delete(url);
+    }
+    if (url.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore
+      }
+    }
   }
 
   public dispose(): void {

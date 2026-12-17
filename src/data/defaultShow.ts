@@ -10,7 +10,7 @@ import type {
   StudioState,
   TransitionType,
 } from '../types/visuals';
-import { DEFAULT_CUSTOM_GLSL, GENERATOR_MAP, GENERATORS, LAYER_PALETTE_PRESETS, POST_FX_LIST, SCENE_TRANSITIONS, SONG_MASTER_PALETTES } from './catalogs';
+import { DEFAULT_CUSTOM_GLSL, GENERATOR_MAP, GENERATORS, LAYER_PALETTE_PRESETS, POST_FX_LIST, POST_FX_MAP, SCENE_TRANSITIONS, SONG_MASTER_PALETTES, createDefaultFlagConfig } from './catalogs';
 import { SHADER_PACK_MAP } from './shaderPacks';
 import { createDefaultAparienciaForGenerator } from '../utils/apariencia';
 import { createDefaultPolygonConfig } from '../engine/polygonRenderer';
@@ -23,13 +23,17 @@ export function createId(prefix: string): string {
 }
 
 export function createPostFx(type: PostFxId, overrides?: Partial<PostFxInstance>): PostFxInstance {
+  const meta = POST_FX_MAP[type];
   return {
     id: createId('fx'),
     type,
     enabled: true,
-    amount: 0.65,
+    amount: meta?.defaultAmount ?? 0.7,
     paramA: 0.5,
     paramB: 0.5,
+    speed: meta?.defaultSpeed ?? 1,
+    blendMode: meta?.defaultBlendMode ?? 'normal',
+    ...(type === 'flagWave' ? { flagConfig: createDefaultFlagConfig() } : {}),
     ...overrides,
   };
 }

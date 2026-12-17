@@ -1,14 +1,16 @@
 import type {
   ExternalCameraConfig,
+  FxPreset,
   GeneratorId,
   MediaBlobRecord,
+  PostFxId,
   Show,
   SongDocument,
   StudioState,
   WorkspaceMode,
 } from '../types/visuals';
 import { createDefaultShow, createDefaultSong, createDefaultStudioState } from '../data/defaultShow';
-import { GENERATOR_MAP } from '../data/catalogs';
+import { GENERATOR_MAP, createDefaultFlagConfig } from '../data/catalogs';
 import { normalizeApariencia } from '../utils/apariencia';
 import { createDevMockSongs, IS_DEV_MOCK_ENABLED } from '../mocks/devMockData';
 
@@ -19,6 +21,8 @@ export const STORAGE_KEYS = {
   ACTIVE_SONG: 'camavisual_active_song_v1',
   SONGS_FALLBACK: 'camavisual_songs_fallback_v1',
   FAVORITE_LAYERS: 'camavisual_favorite_layers_v1',
+  FAVORITE_FX: 'camavisual_favorite_fx_v1',
+  FX_PRESETS: 'camavisual_fx_presets_v1',
   EXTERNAL_CAMERAS: 'camavisual_external_cameras_v1',
 } as const;
 
@@ -57,8 +61,28 @@ export function migrateShow(raw: Show): Show {
             showMeshGrid: layer.transform?.showMeshGrid ?? false,
             ...(layer.transform?.quad ? { quad: layer.transform.quad } : {}),
           },
+          fx: Array.isArray(layer.fx)
+            ? layer.fx.map((fxItem) => ({
+                ...fxItem,
+                speed: typeof fxItem.speed === 'number' ? fxItem.speed : 1,
+                blendMode: fxItem.blendMode ?? 'normal',
+                ...(fxItem.type === 'flagWave'
+                  ? {
+                      flagConfig: {
+                        ...createDefaultFlagConfig(),
+                        ...(fxItem.flagConfig ?? {}),
+                      },
+                    }
+                  : {}),
+              }))
+            : [],
           videoUrl: layer.videoUrl?.startsWith('blob:') ? undefined : layer.videoUrl,
           mediaUrl: layer.mediaUrl?.startsWith('blob:') ? undefined : layer.mediaUrl,
+          previewUrl: layer.previewUrl?.startsWith('blob:')
+            ? (layer.thumbnailUrl && !layer.thumbnailUrl.startsWith('blob:') ? layer.thumbnailUrl : undefined)
+            : layer.previewUrl,
+          thumbnailUrl: layer.thumbnailUrl?.startsWith('blob:') ? undefined : layer.thumbnailUrl,
+          mediaFit: layer.mediaFit ?? 'contain',
         };
       }),
     })),
@@ -202,6 +226,44 @@ export function loadFavoriteLayers(): GeneratorId[] {
 export function saveFavoriteLayers(favs: GeneratorId[]): void {
   try {
     localStorage.setItem(STORAGE_KEYS.FAVORITE_LAYERS, JSON.stringify(favs));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadFavoriteFx(): PostFxId[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.FAVORITE_FX);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PostFxId[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFavoriteFx(favs: PostFxId[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.FAVORITE_FX, JSON.stringify(favs));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadFxPresets(): FxPreset[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.FX_PRESETS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as FxPreset[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFxPresets(presets: FxPreset[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.FX_PRESETS, JSON.stringify(presets));
   } catch {
     // Ignore
   }

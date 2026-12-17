@@ -16,6 +16,7 @@ import type {
   BlendMode,
   ExportSettings,
   ExternalCameraConfig,
+  FxPreset,
   GeneratorId,
   GestureConfig,
   HandMetrics,
@@ -47,7 +48,9 @@ import {
   loadActiveSongId,
   loadAllSongs,
   loadExternalCameras,
+  loadFavoriteFx,
   loadFavoriteLayers,
+  loadFxPresets,
   loadMediaBlobsForSong,
   loadShowFromLocal,
   loadStudioFromLocal,
@@ -55,7 +58,9 @@ import {
   requestPersistentStorage,
   saveActiveSongId,
   saveExternalCameras,
+  saveFavoriteFx,
   saveFavoriteLayers,
+  saveFxPresets,
   saveMediaBlob,
   saveShowToLocal,
   saveSong,
@@ -73,6 +78,7 @@ import { WebGLCompositor } from '../engine/webglCompositor';
 import { fetchDemoShow2 } from '../utils/demoShow2Loader';
 import { assetUrl } from '../utils/assetUrl';
 import {
+  createPreviewForFile,
   revokeUploadedAssetUrls,
   type UploadedLayerAsset,
 } from '../utils/filePreview';
@@ -119,6 +125,8 @@ export function MainWorkspace() {
   const [show, setShow] = useState<Show>(() => loadShowFromLocal());
   const [studio, setStudio] = useState<StudioState>(() => loadStudioFromLocal());
   const [favorites, setFavorites] = useState<GeneratorId[]>(() => loadFavoriteLayers());
+  const [favoriteFx, setFavoriteFx] = useState<PostFxId[]>(() => loadFavoriteFx());
+  const [fxPresets, setFxPresets] = useState<FxPreset[]>(() => loadFxPresets());
   const [uploadedAssets, setUploadedAssets] = useState<UploadedLayerAsset[]>([]);
   const uploadedAssetsRef = useRef<UploadedLayerAsset[]>([]);
   uploadedAssetsRef.current = uploadedAssets;
@@ -161,6 +169,7 @@ export function MainWorkspace() {
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
   const [clipboardLayer, setClipboardLayer] = useState<Layer | null>(null);
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
+  const [drawerInitialTab, setDrawerInitialTab] = useState<'params' | 'transform' | 'fx'>('params');
   const [shaderErrors, setShaderErrors] = useState<Record<string, string | null>>({});
   const [showPreviewGrid, setShowPreviewGrid] = useState<boolean>(false);
   const [snapEnabled, setSnapEnabled] = useState<boolean>(true);
@@ -1136,6 +1145,192 @@ export function MainWorkspace() {
     announce(`Capa añadida: ${layer.name}`);
   };
 
+  /**
+   * Inserts an uploaded or dropped file layer into BOTH Left (PREVIEW) and Right (STAGE OUTPUT)
+   * scenes simultaneously with unified previewUrl/thumbnailUrl so both monitors stay synced.
+   */
+  const insertUploadedAssetToMonitors = useCallback(
+    (asset: UploadedLayerAsset, apariencia?: LayerApariencia) => {
+      if (asset.status === 'unsupported') {
+        announce(asset.errorMessage || 'Formato de archivo no compatible');
+        return;
+      }
+      const isImageLike =
+        asset.kind === 'image' || asset.kind === 'svg' || asset.kind === 'gif';
+      const gen: GeneratorId =
+        asset.kind === 'video' ? 'video' : isImageLike ? 'image' : 'text';
+
+      let sceneUrl = asset.objectUrl;
+      if ((gen === 'video' || gen === 'image') && asset.file) {
+        sceneUrl = URL.createObjectURL(asset.file);
+        sceneMediaUrlsRef.current.push(sceneUrl);
+      }
+
+      // For SVGs use the WebGL-safe rasterized previewUrl as mediaUrl so viewBox-only SVGs always render
+      const effectiveImageUrl =
+        asset.kind === 'svg' ? (asset.previewUrl || sceneUrl) : sceneUrl;
+      const unifiedThumb =
+        asset.thumbnailUrl ||
+        asset.previewUrl ||
+        asset.posterUrl ||
+        (isImageLike ? effectiveImageUrl : undefined);
+
+      const newLayer = createLayer(gen, {
+        name: asset.name || asset.fileName,
+        mediaName: asset.fileName,
+        mediaFit: 'contain',
+        previewUrl: unifiedThumb ?? undefined,
+        thumbnailUrl: unifiedThumb ?? undefined,
+        previewStatus:
+          asset.status === 'ready'
+            ? 'ready'
+            : asset.status === 'loading'
+              ? 'loading'
+              : 'error',
+        previewError: asset.errorMessage,
+        mediaNaturalWidth: asset.naturalWidth,
+        mediaNaturalHeight: asset.naturalHeight,
+        ...(apariencia ? { apariencia } : {}),
+        ...(gen === 'video' ? { videoUrl: sceneUrl } : {}),
+        ...(gen === 'image' ? { mediaUrl: effectiveImageUrl } : {}),
+        ...(gen === 'text'
+          ? {
+              textConfig: {
+                content: asset.name || asset.fileName,
+                fontFamily: '"Roboto Condensed", Arial, sans-serif',
+                fontSize: 96,
+                align: 'center',
+                bold: true,
+                italic: false,
+                color: '#F4F1EC',
+                strokeColor: '#FF2A1A',
+                strokeWidth: 0,
+              },
+            }
+          : {}),
+      });
+
+      const targetSceneIds = new Set<string>([editingSceneIdRef.current, liveSceneIdRef.current]);
+      commitShow((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((sc) =>
+          targetSceneIds.has(sc.id) ? { ...sc, layers: [newLayer, ...sc.layers] } : sc,
+        ),
+      }));
+      setSelectedLayerId(newLayer.id);
+      setSelectedLayerIds([newLayer.id]);
+      announce(`Capa de archivo añadida en Preview y Stage: ${newLayer.name}`);
+    },
+    [commitShow, announce],
+  );
+
+  const handleDropMediaFile = useCallback(
+    async (file: File) => {
+      const asset = await createPreviewForFile(file, 'Cámaras, Media y Custom', createId('upload'));
+      setUploadedAssets((prev) => [asset, ...prev]);
+      insertUploadedAssetToMonitors(asset);
+    },
+    [insertUploadedAssetToMonitors],
+  );
+
+  const handleReplaceLayerMedia = useCallback(
+    async (layerId: string, file: File) => {
+      const targetSceneIds = new Set<string>([editingSceneIdRef.current, liveSceneIdRef.current]);
+      // Capture old blob URLs to invalidate & revoke after replacement
+      const oldUrls: string[] = [];
+      for (const sc of showRef.current.scenes) {
+        if (!targetSceneIds.has(sc.id)) continue;
+        const found = sc.layers.find((l) => l.id === layerId);
+        if (found?.mediaUrl) oldUrls.push(found.mediaUrl);
+        if (found?.videoUrl) oldUrls.push(found.videoUrl);
+      }
+
+      // Immediately reflect loading status in both panels
+      commitShow((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((sc) =>
+          targetSceneIds.has(sc.id)
+            ? {
+                ...sc,
+                layers: sc.layers.map((l) =>
+                  l.id === layerId
+                    ? { ...l, previewStatus: 'loading', previewError: undefined }
+                    : l,
+                ),
+              }
+            : sc,
+        ),
+      }));
+
+      const asset = await createPreviewForFile(file, 'Cámaras, Media y Custom', createId('upload'));
+      if (asset.status === 'unsupported' || asset.status === 'error') {
+        commitShow((prev) => ({
+          ...prev,
+          scenes: prev.scenes.map((sc) =>
+            targetSceneIds.has(sc.id)
+              ? {
+                  ...sc,
+                  layers: sc.layers.map((l) =>
+                    l.id === layerId
+                      ? {
+                          ...l,
+                          previewStatus: asset.status === 'unsupported' ? 'unsupported' : 'error',
+                          previewError: asset.errorMessage,
+                        }
+                      : l,
+                  ),
+                }
+              : sc,
+          ),
+        }));
+        revokeUploadedAssetUrls(asset);
+        return;
+      }
+
+      const isVideo = asset.kind === 'video';
+      const sceneUrl = URL.createObjectURL(file);
+      sceneMediaUrlsRef.current.push(sceneUrl);
+      const effectiveUrl = asset.kind === 'svg' ? (asset.previewUrl || sceneUrl) : sceneUrl;
+      const unifiedThumb = asset.thumbnailUrl || asset.previewUrl || asset.posterUrl || effectiveUrl;
+
+      // Evict & revoke old cached media URLs so stale preview never lingers
+      for (const u of oldUrls) {
+        mediaManagerRef.current?.invalidateMediaUrl(u);
+      }
+      revokeUploadedAssetUrls(asset);
+
+      commitShow((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((sc) =>
+          targetSceneIds.has(sc.id)
+            ? {
+                ...sc,
+                layers: sc.layers.map((l) =>
+                  l.id === layerId
+                    ? {
+                        ...l,
+                        generator: isVideo ? 'video' : 'image',
+                        mediaName: file.name,
+                        mediaUrl: isVideo ? undefined : effectiveUrl,
+                        videoUrl: isVideo ? sceneUrl : undefined,
+                        previewUrl: unifiedThumb,
+                        thumbnailUrl: unifiedThumb,
+                        previewStatus: 'ready',
+                        previewError: undefined,
+                        mediaNaturalWidth: asset.naturalWidth,
+                        mediaNaturalHeight: asset.naturalHeight,
+                      }
+                    : l,
+                ),
+              }
+            : sc,
+        ),
+      }));
+      announce(`Archivo reemplazado en ambos monitores: ${file.name}`);
+    },
+    [commitShow, announce],
+  );
+
   const handleDropLayerOnScene = (layerId: string, targetSceneId: string) => {
     if (targetSceneId === editingScene.id) return;
     const sourceLayer = editingScene.layers.find((l) => l.id === layerId);
@@ -1841,9 +2036,17 @@ export function MainWorkspace() {
                 onEditLayer={(id) => {
                   setSelectedLayerId(id);
                   setSelectedLayerIds([id]);
+                  setDrawerInitialTab('params');
+                  setEditingLayerId(id);
+                }}
+                onOpenFxLibrary={(id) => {
+                  setSelectedLayerId(id);
+                  setSelectedLayerIds([id]);
+                  setDrawerInitialTab('fx');
                   setEditingLayerId(id);
                 }}
                 onOpenAddLayer={() => setAddLayerOpen(true)}
+                onDropMediaFile={(file) => void handleDropMediaFile(file)}
                 onLoadLayerJson={(file) => void handleImportLayerJson(file)}
                 onExportLayerJson={(layer) =>
                   downloadJsonFile(`${layer.name.replace(/\s+/g, '_').toLowerCase()}.layer.json`, layer)
@@ -1908,6 +2111,9 @@ export function MainWorkspace() {
                   })
                 }
                 onDeleteLayer={(layerId) => {
+                  const doomed = editingScene.layers.find((l) => l.id === layerId);
+                  if (doomed?.mediaUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.mediaUrl);
+                  if (doomed?.videoUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.videoUrl);
                   mutateEditingLayers((ls) => ls.filter((l) => l.id !== layerId));
                   if (editingLayerId === layerId) setEditingLayerId(null);
                   if (selectedLayerId === layerId) setSelectedLayerId(null);
@@ -2031,8 +2237,34 @@ export function MainWorkspace() {
       {/* Drawers, Modals & Popovers */}
       <LayerEditorDrawer
         layer={editingLayer}
+        initialTab={drawerInitialTab}
         shaderError={editingLayer ? shaderErrors[editingLayer.id] ?? null : null}
         learningParamKey={learningParamKey}
+        favoriteFx={favoriteFx}
+        fxPresets={fxPresets}
+        onToggleFavoriteFx={(id) => {
+          setFavoriteFx((prev) => {
+            const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
+            saveFavoriteFx(next);
+            return next;
+          });
+        }}
+        onSaveFxPreset={(preset) => {
+          setFxPresets((prev) => {
+            const next = [preset, ...prev];
+            saveFxPresets(next);
+            return next;
+          });
+          announce(`Preset de efectos guardado: ${preset.name}`);
+        }}
+        onDeleteFxPreset={(presetId) => {
+          setFxPresets((prev) => {
+            const next = prev.filter((p) => p.id !== presetId);
+            saveFxPresets(next);
+            return next;
+          });
+        }}
+        onReplaceLayerMedia={handleReplaceLayerMedia}
         onStartMidiLearn={(paramKey) => {
           setLearningParamKey(paramKey);
           midiEngineRef.current?.startLearn((cc) => {
@@ -2065,9 +2297,19 @@ export function MainWorkspace() {
         }}
         onUpdateLayer={(patch) => {
           if (!editingLayer) return;
-          mutateEditingLayers((ls) =>
-            ls.map((l) => (l.id === editingLayer.id ? { ...l, ...patch } : l)),
-          );
+          const targetId = editingLayer.id;
+          const targetSceneIds = new Set<string>([editingSceneIdRef.current, liveSceneIdRef.current]);
+          commitShow((prev) => ({
+            ...prev,
+            scenes: prev.scenes.map((sc) =>
+              targetSceneIds.has(sc.id)
+                ? {
+                    ...sc,
+                    layers: sc.layers.map((l) => (l.id === targetId ? { ...l, ...patch } : l)),
+                  }
+                : sc,
+            ),
+          }));
         }}
         onDuplicateLayer={(layerId) => {
           mutateEditingLayers((ls) => {
@@ -2086,6 +2328,9 @@ export function MainWorkspace() {
           });
         }}
         onDeleteLayer={(layerId) => {
+          const doomed = editingScene.layers.find((l) => l.id === layerId);
+          if (doomed?.mediaUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.mediaUrl);
+          if (doomed?.videoUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.videoUrl);
           mutateEditingLayers((ls) => ls.filter((l) => l.id !== layerId));
           setEditingLayerId(null);
           if (selectedLayerId === layerId) setSelectedLayerId(null);
@@ -2141,37 +2386,7 @@ export function MainWorkspace() {
           announce('Archivo de capa eliminado');
         }}
         onUseUploadedAssetInScene={(asset, apariencia) => {
-          const gen: GeneratorId =
-            asset.kind === 'video' ? 'video' : asset.kind === 'image' ? 'image' : 'text';
-          let sceneUrl = asset.objectUrl;
-          if ((gen === 'video' || gen === 'image') && asset.file) {
-            sceneUrl = URL.createObjectURL(asset.file);
-            sceneMediaUrlsRef.current.push(sceneUrl);
-          }
-          const layer = createLayer(gen, {
-            name: asset.name || asset.fileName,
-            ...(apariencia ? { apariencia } : {}),
-            ...(gen === 'video' ? { videoUrl: sceneUrl, mediaName: asset.fileName } : {}),
-            ...(gen === 'image' ? { mediaUrl: sceneUrl, mediaName: asset.fileName } : {}),
-            ...(gen === 'text'
-              ? {
-                  textConfig: {
-                    content: asset.name || asset.fileName,
-                    fontFamily: '"Roboto Condensed", Arial, sans-serif',
-                    fontSize: 96,
-                    align: 'center',
-                    bold: true,
-                    italic: false,
-                    color: '#F4F1EC',
-                    strokeColor: '#FF2A1A',
-                    strokeWidth: 0,
-                  },
-                }
-              : {}),
-          });
-          mutateEditingLayers((layers) => [layer, ...layers]);
-          setSelectedLayerId(layer.id);
-          announce(`Capa añadida a la escena: ${layer.name}`);
+          insertUploadedAssetToMonitors(asset, apariencia);
         }}
         onClose={() => setAddLayerOpen(false)}
       />

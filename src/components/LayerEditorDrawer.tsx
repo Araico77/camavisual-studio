@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   AlignCenterHorizontal,
   AlignCenterVertical,
   AlignEndHorizontal,
@@ -8,9 +9,10 @@ import {
   AlignStartVertical,
   Copy,
   Grid3x3,
+  ImageOff,
+  Loader2,
   Lock,
   Maximize,
-  Plus,
   RotateCcw,
   Trash2,
   Unlock,
@@ -19,6 +21,7 @@ import {
 } from 'lucide-react';
 import type {
   BlendMode,
+  FxPreset,
   Layer,
   ModulationConfig,
   ModulationSource,
@@ -29,25 +32,30 @@ import {
   GENERATOR_MAP,
   LAYER_PALETTE_PRESETS,
   MODULATION_SOURCES,
-  POST_FX_LIST,
-  POST_FX_MAP,
   TEXT_FONTS,
 } from '../data/catalogs';
-import { createPostFx } from '../data/defaultShow';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { getDefaultQuad } from '../utils/homography';
 import { normalizeApariencia } from '../utils/apariencia';
 import { PolygonInspectorSection } from './inspector/PolygonInspectorSection';
 import { Object3DInspectorSection } from './inspector/Object3DInspectorSection';
 import { AparienciaPanel } from './inspector/AparienciaPanel';
+import { EffectsLibraryPanel } from './inspector/EffectsLibraryPanel';
 
 interface LayerEditorDrawerProps {
   layer: Layer | null;
+  initialTab?: 'params' | 'transform' | 'fx';
   shaderError: string | null;
   learningParamKey: string | null;
+  favoriteFx: PostFxId[];
+  fxPresets: FxPreset[];
+  onToggleFavoriteFx: (id: PostFxId) => void;
+  onSaveFxPreset: (preset: FxPreset) => void;
+  onDeleteFxPreset: (presetId: string) => void;
   onStartMidiLearn: (paramKey: string) => void;
   onCancelMidiLearn: () => void;
   onUpdateLayer: (patch: Partial<Layer>) => void;
+  onReplaceLayerMedia?: (layerId: string, file: File) => Promise<void>;
   onDuplicateLayer?: (layerId: string) => void;
   onDeleteLayer?: (layerId: string) => void;
   onClose: () => void;
@@ -72,20 +80,33 @@ const PARAM_DEFS: {
 
 export function LayerEditorDrawer({
   layer,
+  initialTab = 'params',
   shaderError,
   learningParamKey,
+  favoriteFx,
+  fxPresets,
+  onToggleFavoriteFx,
+  onSaveFxPreset,
+  onDeleteFxPreset,
   onStartMidiLearn,
   onCancelMidiLearn,
   onUpdateLayer,
+  onReplaceLayerMedia,
   onDuplicateLayer,
   onDeleteLayer,
   onClose,
 }: LayerEditorDrawerProps) {
-  const [tab, setTab] = useState<DrawerTab>('params');
+  const [tab, setTab] = useState<DrawerTab>(initialTab);
   const [fontLoading, setFontLoading] = useState(false);
   const woffInputRef = useRef<HTMLInputElement | null>(null);
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
   const drawerRef = useModalA11y(layer !== null, onClose);
+
+  useEffect(() => {
+    if (layer) {
+      setTab(initialTab);
+    }
+  }, [layer?.id, initialTab]);
 
   if (!layer) return null;
 
@@ -137,11 +158,15 @@ export function LayerEditorDrawer({
   };
 
   const handleUploadMedia = (file: File) => {
+    if (onReplaceLayerMedia) {
+      void onReplaceLayerMedia(layer.id, file);
+      return;
+    }
     const url = URL.createObjectURL(file);
     if (layer.generator === 'video') {
-      onUpdateLayer({ videoUrl: url, mediaName: file.name });
+      onUpdateLayer({ videoUrl: url, mediaName: file.name, previewUrl: url, previewStatus: 'ready' });
     } else {
-      onUpdateLayer({ mediaUrl: url, mediaName: file.name });
+      onUpdateLayer({ mediaUrl: url, mediaName: file.name, previewUrl: url, thumbnailUrl: url, previewStatus: 'ready' });
     }
   };
 
@@ -157,7 +182,9 @@ export function LayerEditorDrawer({
         aria-labelledby="cv-drawer-title"
         tabIndex={-1}
         onClick={(ev) => ev.stopPropagation()}
-        className="flex h-full w-full max-w-md flex-col border-l border-[#A80D12] bg-[#0D0D0F] shadow-2xl"
+        className={`flex h-full w-full flex-col border-l border-[#A80D12] bg-[#0D0D0F] shadow-2xl transition-[max-width] duration-200 ${
+          tab === 'fx' ? 'max-w-xl' : 'max-w-md'
+        }`}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-white/12 bg-[#070707] px-4 py-3">
@@ -292,26 +319,83 @@ export function LayerEditorDrawer({
               )}
 
               {(layer.generator === 'image' || layer.generator === 'video') && (
-                <section className="rounded-[4px] border border-white/12 bg-[#151517] p-3 space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F1EC]">
-                    {layer.generator === 'video' ? 'Archivo de Vídeo (MP4 / WebM)' : 'Archivo de Imagen / Logo'}
-                  </h3>
+                <section className="rounded-[4px] border border-white/12 bg-[#151517] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-[#F4F1EC]">
+                      {layer.generator === 'video' ? 'Archivo de Vídeo (MP4 / WebM)' : 'Archivo de Imagen / SVG / GIF'}
+                    </h3>
+                    <span className="rounded-[2px] border border-white/15 bg-[#070707] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#A9A5A0]">
+                      {layer.previewStatus === 'loading'
+                        ? 'Cargando'
+                        : layer.previewStatus === 'error'
+                          ? 'Error'
+                          : layer.previewStatus === 'unsupported'
+                            ? 'No compatible'
+                            : layer.previewUrl || layer.thumbnailUrl || layer.mediaUrl || layer.videoUrl
+                              ? 'Listo'
+                              : 'Vacío'}
+                    </span>
+                  </div>
+
+                  {/* Unified synced preview thumbnail */}
+                  <div className="relative aspect-video w-full overflow-hidden rounded-[3px] border border-white/12 bg-[#070707]">
+                    {layer.previewStatus === 'loading' ? (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-xs text-[#A9A5A0]">
+                        <Loader2 className="h-5 w-5 animate-spin text-[#FF2A1A]" aria-hidden="true" />
+                        <span>Generando previsualización...</span>
+                      </div>
+                    ) : layer.previewStatus === 'error' || layer.previewStatus === 'unsupported' ? (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-4 text-center text-xs text-[#FF4D4D]">
+                        {layer.previewStatus === 'unsupported' ? (
+                          <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+                        ) : (
+                          <ImageOff className="h-5 w-5" aria-hidden="true" />
+                        )}
+                        <span>{layer.previewError || 'No se pudo cargar la previsualización del archivo.'}</span>
+                      </div>
+                    ) : layer.previewUrl || layer.thumbnailUrl || layer.mediaUrl ? (
+                      <img
+                        src={layer.previewUrl || layer.thumbnailUrl || layer.mediaUrl}
+                        alt={`Previsualización de ${layer.name}`}
+                        className={`h-full w-full ${layer.mediaFit === 'cover' ? 'object-cover' : 'object-contain'}`}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-xs text-[#A9A5A0]">
+                        <Upload className="h-5 w-5 text-[#FF2A1A]/75" aria-hidden="true" />
+                        <span>Sin archivo cargado</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="truncate text-[11px] text-[#A9A5A0]">
                       {layer.mediaName || 'Sin archivo cargado'}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => mediaInputRef.current?.click()}
-                      className="ds-btn-primary inline-flex items-center gap-1 rounded-[3px] px-2.5 py-1 text-xs font-bold uppercase"
-                    >
-                      <Upload className="h-3 w-3" aria-hidden="true" />
-                      <span>Cargar</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        aria-label="Modo de encaje de imagen o vídeo"
+                        value={layer.mediaFit ?? 'contain'}
+                        onChange={(ev) =>
+                          onUpdateLayer({ mediaFit: ev.target.value as 'contain' | 'cover' })
+                        }
+                        className="rounded-[3px] border border-white/12 bg-[#070707] px-2 py-1 text-[11px] text-[#F4F1EC]"
+                      >
+                        <option value="contain">Contain</option>
+                        <option value="cover">Cover</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => mediaInputRef.current?.click()}
+                        className="ds-btn-primary inline-flex items-center gap-1 rounded-[3px] px-2.5 py-1 text-xs font-bold uppercase"
+                      >
+                        <Upload className="h-3 w-3" aria-hidden="true" />
+                        <span>{layer.mediaName ? 'Reemplazar' : 'Cargar'}</span>
+                      </button>
+                    </div>
                     <input
                       ref={mediaInputRef}
                       type="file"
-                      accept={layer.generator === 'video' ? 'video/mp4,video/webm,video/*' : 'image/*'}
+                      accept={layer.generator === 'video' ? 'video/mp4,video/webm,video/*' : 'image/*,.svg,.gif,.webp'}
                       className="hidden"
                       onChange={(ev) => {
                         const f = ev.target.files?.[0];
@@ -1035,104 +1119,15 @@ export function LayerEditorDrawer({
           )}
 
           {tab === 'fx' && (
-            <section className="space-y-3">
-              <select
-                aria-label="Añadir Post-FX a la capa"
-                value=""
-                onChange={(ev) => {
-                  if (ev.target.value) {
-                    onUpdateLayer({
-                      fx: [...layer.fx, createPostFx(ev.target.value as PostFxId)],
-                    });
-                  }
-                }}
-                className="w-full rounded-[3px] border border-[#FF2A1A] bg-[#A80D12] px-2.5 py-2 text-xs font-bold uppercase tracking-[0.06em] text-white"
-              >
-                <option value="">+ Añadir FX (22 efectos disponibles)</option>
-                {POST_FX_LIST.map((fx) => (
-                  <option key={fx.id} value={fx.id}>
-                    {fx.label}
-                  </option>
-                ))}
-              </select>
-
-              {layer.fx.length === 0 ? (
-                <div className="rounded-[4px] border border-dashed border-white/15 bg-[#070707] p-5 text-center text-xs text-[#A9A5A0]">
-                  <Plus className="mx-auto mb-1.5 h-4 w-4 text-[#FF2A1A]" aria-hidden="true" />
-                  Esta capa aún no tiene Post-FX aplicados.
-                </div>
-              ) : (
-                layer.fx.map((fx) => {
-                  const meta = POST_FX_MAP[fx.type];
-                  return (
-                    <div
-                      key={fx.id}
-                      className="rounded-[4px] border border-white/12 bg-[#151517] p-3 space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="inline-flex items-center gap-2 text-xs font-bold text-[#F4F1EC]">
-                          <input
-                            type="checkbox"
-                            checked={fx.enabled}
-                            className="accent-[#FF2A1A]"
-                            onChange={(ev) =>
-                              onUpdateLayer({
-                                fx: layer.fx.map((item) =>
-                                  item.id === fx.id ? { ...item, enabled: ev.target.checked } : item,
-                                ),
-                              })
-                            }
-                          />
-                          <span>{meta?.label ?? fx.type}</span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateLayer({
-                              fx: layer.fx.filter((item) => item.id !== fx.id),
-                            })
-                          }
-                          aria-label={`Eliminar FX ${meta?.label ?? fx.type}`}
-                          className="rounded-[2px] p-1 text-[#A9A5A0] hover:bg-[#5E0B10] hover:text-[#FF4D4D]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-
-                      {(
-                        [
-                          ['amount', 'Mezcla / Intensidad'],
-                          ['paramA', meta?.paramALabel ?? 'Parámetro A'],
-                          ['paramB', meta?.paramBLabel ?? 'Parámetro B'],
-                        ] as const
-                      ).map(([field, label]) => (
-                        <label key={field} className="block space-y-1">
-                          <div className="flex justify-between text-[11px]">
-                            <span className="text-[#A9A5A0]">{label}</span>
-                            <span className="ds-tabular text-[#F4F1EC]">{Math.round(fx[field] * 100)}%</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0}
-                            max={1}
-                            step={0.01}
-                            value={fx[field]}
-                            onChange={(ev) =>
-                              onUpdateLayer({
-                                fx: layer.fx.map((item) =>
-                                  item.id === fx.id ? { ...item, [field]: Number(ev.target.value) } : item,
-                                ),
-                              })
-                            }
-                            className="cv-slider w-full"
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  );
-                })
-              )}
-            </section>
+            <EffectsLibraryPanel
+              fxList={layer.fx}
+              favoriteFx={favoriteFx}
+              presets={fxPresets}
+              onChangeFx={(nextFx) => onUpdateLayer({ fx: nextFx })}
+              onToggleFavoriteFx={onToggleFavoriteFx}
+              onSavePreset={onSaveFxPreset}
+              onDeletePreset={onDeleteFxPreset}
+            />
           )}
         </div>
       </div>

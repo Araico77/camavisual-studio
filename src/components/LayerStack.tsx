@@ -31,7 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import type { BlendMode, Layer, PostFxId } from '../types/visuals';
-import { BLEND_MODES, GENERATOR_MAP, POST_FX_LIST } from '../data/catalogs';
+import { BLEND_MODES, GENERATOR_MAP, POST_FX_LIST, POST_FX_MAP } from '../data/catalogs';
 
 interface LayerStackProps {
   layers: Layer[];
@@ -40,7 +40,9 @@ interface LayerStackProps {
   hasClipboard?: boolean;
   onSelectLayer: (layerId: string, additive?: boolean) => void;
   onEditLayer: (layerId: string) => void;
+  onOpenFxLibrary?: (layerId: string) => void;
   onOpenAddLayer: () => void;
+  onDropMediaFile?: (file: File) => void;
   onLoadLayerJson: (file: File) => void;
   onExportLayerJson: (layer: Layer) => void;
   onReorderLayers: (fromIndex: number, toIndex: number) => void;
@@ -80,7 +82,9 @@ export function LayerStack({
   hasClipboard = false,
   onSelectLayer,
   onEditLayer,
+  onOpenFxLibrary,
   onOpenAddLayer,
+  onDropMediaFile,
   onLoadLayerJson,
   onExportLayerJson,
   onReorderLayers,
@@ -112,6 +116,18 @@ export function LayerStack({
   return (
     <section
       aria-labelledby="cv-layers-heading"
+      onDragOver={(ev) => {
+        if (ev.dataTransfer.types.includes('Files')) {
+          ev.preventDefault();
+        }
+      }}
+      onDrop={(ev) => {
+        const file = ev.dataTransfer.files?.[0];
+        if (file && onDropMediaFile) {
+          ev.preventDefault();
+          onDropMediaFile(file);
+        }
+      }}
       className="flex flex-col rounded-[4px] border border-white/12 bg-[#0D0D0F]"
     >
       {/* Header */}
@@ -348,6 +364,23 @@ export function LayerStack({
                     {layer.audioEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
                   </button>
 
+                  {/* Synced Layer Thumbnail (shares previewUrl / thumbnailUrl with Left & Right monitors) */}
+                  {(layer.previewUrl || layer.thumbnailUrl || layer.generator === 'image' || layer.generator === 'video') && (
+                    <div className="h-7 w-11 shrink-0 overflow-hidden rounded-[2px] border border-white/15 bg-[#070707]">
+                      {layer.previewUrl || layer.thumbnailUrl ? (
+                        <img
+                          src={layer.previewUrl || layer.thumbnailUrl}
+                          alt={`Miniatura de ${layer.name}`}
+                          className={`h-full w-full ${layer.mediaFit === 'cover' ? 'object-cover' : 'object-contain'}`}
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[#A9A5A0]/60">
+                          <TypeIcon className="h-3 w-3" aria-hidden="true" />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Element Type Indicator */}
                   <span
                     title={genMeta?.label ?? layer.generator}
@@ -430,16 +463,28 @@ export function LayerStack({
                     <span>Editar</span>
                   </button>
 
+                  {onOpenFxLibrary && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenFxLibrary(layer.id)}
+                      title="Abrir Biblioteca de Efectos (18 categorías)"
+                      className="ds-btn-secondary inline-flex items-center gap-1 rounded-[3px] border-[#FF2A1A]/50 px-2 py-1 text-[11px] font-bold uppercase tracking-[0.06em]"
+                    >
+                      <Sparkles className="h-3 w-3 text-[#FF2A1A]" aria-hidden="true" />
+                      <span>FX ({layer.fx.length})</span>
+                    </button>
+                  )}
+
                   {layer.fx.map((fx) => (
                     <span
                       key={fx.id}
                       className="inline-flex items-center gap-1 rounded-[2px] border border-[#A80D12] bg-[#5E0B10]/65 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-[#F4F1EC]"
                     >
-                      <span>{fx.type}</span>
+                      <span>{POST_FX_MAP[fx.type]?.label ?? fx.type}</span>
                       <button
                         type="button"
                         onClick={() => onRemoveFx(layer.id, fx.id)}
-                        aria-label={`Quitar efecto ${fx.type}`}
+                        aria-label={`Quitar efecto ${POST_FX_MAP[fx.type]?.label ?? fx.type}`}
                         className="text-[#F4F1EC]/75 hover:text-white"
                       >
                         <X className="h-2.5 w-2.5" aria-hidden="true" />

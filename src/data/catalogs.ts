@@ -13,6 +13,9 @@ import type {
 
 import { SHADER_PACK_ITEMS } from './shaderPacks';
 import { createDefaultAparienciaForGenerator } from '../utils/apariencia';
+import { EFFECTS_CATALOG, EFFECTS_MAP, FX_CATEGORIES, createDefaultFlagConfig } from './effectsCatalog';
+
+export { EFFECTS_CATALOG, EFFECTS_MAP, FX_CATEGORIES, createDefaultFlagConfig };
 
 export const GENERATOR_CATEGORIES: GeneratorCategory[] = [
   'Geometría y Líneas',
@@ -169,34 +172,9 @@ export const GENERATOR_MAP: Record<GeneratorId, GeneratorMeta> = Object.fromEntr
   GENERATORS.map((g) => [g.id, g]),
 ) as Record<GeneratorId, GeneratorMeta>;
 
-export const POST_FX_LIST: PostFxMeta[] = [
-  { id: 'shapeMask', label: 'Shape Mask (Círculo / Óvalo)', paramALabel: 'Radio', paramBLabel: 'Suavidad' },
-  { id: 'kaleidoscope', label: 'Kaleidoscope', paramALabel: 'Segmentos', paramBLabel: 'Rotación' },
-  { id: 'glitch', label: 'VHS Glitch', paramALabel: 'Desfase RGB', paramBLabel: 'Frecuencia' },
-  { id: 'hueShift', label: 'Hue / Sat / Bright', paramALabel: 'Matiz', paramBLabel: 'Saturación' },
-  { id: 'pixelate', label: 'Pixelate / Posterize', paramALabel: 'Tamaño Píxel', paramBLabel: 'Niveles' },
-  { id: 'mirror', label: 'Mirror Tile', paramALabel: 'Eje X/Y', paramBLabel: 'Repetición' },
-  { id: 'vignetteGlow', label: 'Bloom & Vignette', paramALabel: 'Viñeta', paramBLabel: 'Resplandor' },
-  { id: 'flagWave', label: 'Ondear Bandera', paramALabel: 'Amplitud', paramBLabel: 'Frecuencia' },
-  { id: 'trails', label: 'Estelas / Feedback', paramALabel: 'Persistencia', paramBLabel: 'Zoom Eco' },
-  { id: 'filmLook', label: 'Look Fílmico 35mm', paramALabel: 'Grano', paramBLabel: 'Contraste' },
-  { id: 'bloom', label: 'Bloom Cinematográfico', paramALabel: 'Umbral', paramBLabel: 'Radio' },
-  { id: 'colorGrade', label: 'Color Grade (Gradiente)', paramALabel: 'Temperatura', paramBLabel: 'Tinte' },
-  { id: 'radialBlur', label: 'Blur Radial Cinemático', paramALabel: 'Fuerza', paramBLabel: 'Centro' },
-  { id: 'chromaKey', label: 'Chroma Key (Fondo)', paramALabel: 'Tolerancia', paramBLabel: 'Borde' },
-  { id: 'strobe', label: 'Strobe / Flash', paramALabel: 'Velocidad', paramBLabel: 'Pulso' },
-  { id: 'fisheye', label: 'Ojo de Pez (Fisheye)', paramALabel: 'Curvatura', paramBLabel: 'Zoom' },
-  { id: 'twist', label: 'Remolino / Twist', paramALabel: 'Ángulo', paramBLabel: 'Radio' },
-  { id: 'thermal', label: 'Cámara Térmica', paramALabel: 'Ganancia', paramBLabel: 'Desfase' },
-  { id: 'sobelGlow', label: 'Bordes Neón (Sobel)', paramALabel: 'Grosor', paramBLabel: 'Brillo' },
-  { id: 'halftone', label: 'Semitono (Halftone)', paramALabel: 'Puntos', paramBLabel: 'Ángulo' },
-  { id: 'vhs', label: 'VHS Analógico', paramALabel: 'Scanlines', paramBLabel: 'Ruido' },
-  { id: 'invertThreshold', label: 'Invertir / Umbral', paramALabel: 'Umbral', paramBLabel: 'Inversión' },
-];
+export const POST_FX_LIST: PostFxMeta[] = EFFECTS_CATALOG;
 
-export const POST_FX_MAP: Record<PostFxId, PostFxMeta> = Object.fromEntries(
-  POST_FX_LIST.map((f) => [f.id, f]),
-) as Record<PostFxId, PostFxMeta>;
+export const POST_FX_MAP: Record<PostFxId, PostFxMeta> = EFFECTS_MAP;
 
 export const BLEND_MODES: { id: BlendMode; label: string; index: number }[] = [
   { id: 'normal', label: 'normal', index: 0 },

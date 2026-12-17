@@ -1,4 +1,5 @@
 import type { GeneratorId, PostFxId, TransitionType } from '../types/visuals';
+import { EFFECTS_CATALOG } from '../data/effectsCatalog';
 
 export const GENERATOR_INDEX: Partial<Record<GeneratorId, number>> = {
   parallelLines: 0,
@@ -99,30 +100,9 @@ export const GENERATOR_INDEX: Partial<Record<GeneratorId, number>> = {
   object3d: 95,
 };
 
-export const POST_FX_INDEX: Record<PostFxId, number> = {
-  shapeMask: 0,
-  kaleidoscope: 1,
-  glitch: 2,
-  hueShift: 3,
-  pixelate: 4,
-  mirror: 5,
-  vignetteGlow: 6,
-  flagWave: 7,
-  trails: 8,
-  filmLook: 9,
-  bloom: 10,
-  colorGrade: 11,
-  radialBlur: 12,
-  chromaKey: 13,
-  strobe: 14,
-  fisheye: 15,
-  twist: 16,
-  thermal: 17,
-  sobelGlow: 18,
-  halftone: 19,
-  vhs: 20,
-  invertThreshold: 21,
-};
+export const POST_FX_INDEX: Record<PostFxId, number> = Object.fromEntries(
+  EFFECTS_CATALOG.map((fx) => [fx.id, fx.shaderIndex]),
+) as Record<PostFxId, number>;
 
 export const TRANSITION_INDEX: Record<TransitionType, number> = {
   crossfade: 0,
@@ -199,6 +179,8 @@ uniform vec3 u_perspective; // x=tiltX, y=tiltY, z=depth
 uniform sampler2D u_audioTex;
 uniform sampler2D u_mediaTex;
 uniform int u_hasMedia;
+uniform float u_mediaAspect;
+uniform int u_mediaFitMode; // 0 = contain, 1 = cover
 
 // Global Appearance & Rectangular SDF Border Uniforms
 uniform vec3 uColorA;
@@ -415,6 +397,26 @@ void main() {
     }
     if (u_hasMedia == 1) {
       vec2 muv = vec2(tuv.x, 1.0 - tuv.y);
+      // Preserve natural aspect ratio for images, SVGs & videos (0 = contain, 1 = cover)
+      if (u_mediaAspect > 0.01 && (u_genId == 45 || u_genId == 46 || u_genId == 41 || u_genId == 42 || u_genId == 43)) {
+        float canvasAspect = u_resolution.x / max(u_resolution.y, 1.0);
+        float ratio = canvasAspect / u_mediaAspect;
+        vec2 centered = muv - 0.5;
+        if (u_mediaFitMode == 1) {
+          // cover
+          if (ratio > 1.0) centered.y /= ratio;
+          else centered.x *= ratio;
+        } else {
+          // contain
+          if (ratio > 1.0) centered.x *= ratio;
+          else centered.y /= ratio;
+        }
+        muv = centered + 0.5;
+        if (muv.x < 0.0 || muv.x > 1.0 || muv.y < 0.0 || muv.y > 1.0) {
+          gl_FragColor = aplicarAparienciaYBorde(vec4(0.0), tuv, u_resolution);
+          return;
+        }
+      }
       vec4 tex = texture2D(u_mediaTex, muv);
       gl_FragColor = aplicarAparienciaYBorde(vec4(tex.rgb * inten, tex.a), tuv, u_resolution);
       return;

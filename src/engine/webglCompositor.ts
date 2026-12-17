@@ -5,7 +5,7 @@ import type {
   Scene,
   TransitionType,
 } from '../types/visuals';
-import { BLEND_MODES } from '../data/catalogs';
+import { BLEND_MODES, EFFECTS_MAP, GENERATOR_MAP, createDefaultFlagConfig } from '../data/catalogs';
 import { evaluateModulation, hexToRgbNorm } from '../utils/formatters';
 import { assetUrl } from '../utils/assetUrl';
 import { computeWebGLInverseHomography, isIdentityQuad } from '../utils/homography';
@@ -15,10 +15,16 @@ import {
   normalizeApariencia,
   parseColorToRgbNorm,
 } from '../utils/apariencia';
-import { GENERATOR_MAP } from '../data/catalogs';
 import { SHADER_PACK_MAP, type ShaderPackItem } from '../data/shaderPacks';
 import { renderPolygonToCanvas } from './polygonRenderer';
 import { createDefaultObject3DConfig, renderObject3DToCanvas } from './mesh3dRenderer';
+import {
+  createFlagMeshVertices,
+  FLAG_FRAGMENT_SHADER,
+  FLAG_VERTEX_SHADER,
+  POST_FX_CORE_FRAGMENT_SHADER,
+  POST_FX_EXT_FRAGMENT_SHADER,
+} from './postFxShaders';
 import {
   BACKGROUND_FRAGMENT_SHADER,
   BLEND_FRAGMENT_SHADER,
@@ -27,8 +33,6 @@ import {
   FULLSCREEN_VERTEX_SHADER,
   GENERATOR_FRAGMENT_SHADER,
   GENERATOR_INDEX,
-  POST_FX_FRAGMENT_SHADER,
-  POST_FX_INDEX,
   TRANSITION_FRAGMENT_SHADER,
   TRANSITION_INDEX,
 } from './shaders';
@@ -65,9 +69,13 @@ export class WebGLCompositor {
   private canvas: HTMLCanvasElement;
   private gl: WebGLRenderingContext | WebGL2RenderingContext;
   private quadBuffer: WebGLBuffer;
+  private flagMeshBuffer: WebGLBuffer;
+  private flagVertexCount: number;
   private bgProgram: WebGLProgram;
   private genProgram: WebGLProgram;
   private fxProgram: WebGLProgram;
+  private fxExtProgram: WebGLProgram;
+  private flagProgram: WebGLProgram;
   private blendProgram: WebGLProgram;
   private transitionProgram: WebGLProgram;
 
@@ -112,9 +120,19 @@ export class WebGLCompositor {
       this.gl.STATIC_DRAW,
     );
 
+    const flagVerts = createFlagMeshVertices(48, 28);
+    this.flagVertexCount = flagVerts.length / 2;
+    const fBuf = this.gl.createBuffer();
+    if (!fBuf) throw new Error('Error creando malla de bandera WebGL.');
+    this.flagMeshBuffer = fBuf;
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.flagMeshBuffer);
+    this.gl.bufferData(this.gl.ARRAY_BUFFER, flagVerts, this.gl.STATIC_DRAW);
+
     this.bgProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, BACKGROUND_FRAGMENT_SHADER);
     this.genProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, GENERATOR_FRAGMENT_SHADER);
-    this.fxProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, POST_FX_FRAGMENT_SHADER);
+    this.fxProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, POST_FX_CORE_FRAGMENT_SHADER);
+    this.fxExtProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, POST_FX_EXT_FRAGMENT_SHADER);
+    this.flagProgram = this.compileProgram(FLAG_VERTEX_SHADER, FLAG_FRAGMENT_SHADER);
     this.blendProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, BLEND_FRAGMENT_SHADER);
     this.transitionProgram = this.compileProgram(FULLSCREEN_VERTEX_SHADER, TRANSITION_FRAGMENT_SHADER);
 
@@ -395,7 +413,7 @@ export class WebGLCompositor {
           dstFbo = this.fboFxPong;
         }
         for (const fx of layer.fx.filter((f) => f.enabled)) {
-          this.applyPostFx(srcFbo, dstFbo, layer.id, fx, opts.timeSec, width, height);
+          this.applyPostFx(srcFbo, dstFbo, layer.id, fx, opts, audioOn, width, height);
           const swap = srcFbo === target ? this.fboFxPong : srcFbo;
           srcFbo = dstFbo;
           dstFbo = swap;
@@ -568,6 +586,7 @@ export class WebGLCompositor {
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_audioTex'), 0);
 
         let hasMedia = 0;
+        let mediaAspect = 0;
         if (layer.generator === 'text') {
           const textSource = this.renderTextToCanvas(layer, width, height);
           gl.activeTexture(gl.TEXTURE1);
@@ -618,6 +637,15 @@ export class WebGLCompositor {
           const source = opts.mediaResolver?.(layer) ?? null;
           if (source) {
             try {
+              if (source instanceof HTMLVideoElement && source.videoWidth > 0 && source.videoHeight > 0) {
+                mediaAspect = source.videoWidth / source.videoHeight;
+              } else if (source instanceof HTMLImageElement && source.naturalWidth > 0 && source.naturalHeight > 0) {
+                mediaAspect = source.naturalWidth / source.naturalHeight;
+              } else if (source instanceof HTMLCanvasElement && source.width > 0 && source.height > 0) {
+                mediaAspect = source.width / source.height;
+              } else if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap && source.width > 0 && source.height > 0) {
+                mediaAspect = source.width / source.height;
+              }
               gl.activeTexture(gl.TEXTURE1);
               gl.bindTexture(gl.TEXTURE_2D, this.mediaTex);
               gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -629,6 +657,8 @@ export class WebGLCompositor {
         }
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_mediaTex'), 1);
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_hasMedia'), hasMedia);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_mediaAspect'), mediaAspect);
+        gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_mediaFitMode'), layer.mediaFit === 'cover' ? 1 : 0);
         this.bindAparienciaUniforms(this.genProgram, layer);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
@@ -638,7 +668,7 @@ export class WebGLCompositor {
       let ping = this.fboFxPing;
       let pong = this.fboFxPong;
       for (const fx of layer.fx.filter((f) => f.enabled)) {
-        this.applyPostFx(layerOutput, ping, layer.id, fx, opts.timeSec, width, height);
+        this.applyPostFx(layerOutput, ping, layer.id, fx, opts, audioOn, width, height);
         layerOutput = ping;
         const nextPing = pong;
         pong = ping;
@@ -657,38 +687,104 @@ export class WebGLCompositor {
     dst: FboTarget,
     layerId: string,
     fx: Layer['fx'][number],
-    timeSec: number,
+    opts: CompositorRenderOptions,
+    audioOn: boolean,
     width: number,
     height: number,
   ): void {
     const gl = this.gl;
+    const meta = EFFECTS_MAP[fx.type];
+    if (!meta) {
+      // Safe fallback for unknown/unsupported FX types
+      this.copyTarget(src, dst, width, height);
+      return;
+    }
+
+    // Dedicated single-mesh 3D cloth Flag Wave pass (ZERO ghost/double image!)
+    if (meta.shaderGroup === 'flag') {
+      const cfg = { ...createDefaultFlagConfig(), ...(fx.flagConfig ?? {}) };
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+      gl.viewport(0, 0, width, height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      gl.useProgram(this.flagProgram);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.flagMeshBuffer);
+      const uvLoc = gl.getAttribLocation(this.flagProgram, 'a_uv');
+      if (uvLoc >= 0) {
+        gl.enableVertexAttribArray(uvLoc);
+        gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, 0, 0);
+      }
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, src.tex);
+      gl.uniform1i(gl.getUniformLocation(this.flagProgram, 'u_tex'), 0);
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_time'), opts.timeSec);
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_windStrength'), cfg.windStrength);
+      gl.uniform1f(
+        gl.getUniformLocation(this.flagProgram, 'u_windDirRad'),
+        (cfg.windDirection * Math.PI) / 180,
+      );
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_speed'), cfg.speed * (fx.speed ?? 1));
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_turbulence'), cfg.turbulence);
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_stiffness'), cfg.stiffness);
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_amplitude'), cfg.amplitude);
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_frequency'), cfg.frequency);
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_damping'), cfg.damping);
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_folds'), cfg.folds);
+      gl.uniform1f(gl.getUniformLocation(this.flagProgram, 'u_amount'), fx.amount);
+
+      gl.drawArrays(gl.TRIANGLES, 0, this.flagVertexCount);
+      return;
+    }
+
+    const usesFeedback =
+      fx.type === 'trails' ||
+      fx.type === 'fx_time_slow_motion' ||
+      fx.type === 'fx_time_freeze_frame' ||
+      fx.type === 'fx_time_reverse' ||
+      fx.type === 'fx_time_loop' ||
+      fx.type === 'fx_time_stutter';
+
     let feedbackTarget = this.feedbackFBOs.get(layerId);
-    if (fx.type === 'trails' && !feedbackTarget) {
+    if (usesFeedback && !feedbackTarget) {
       feedbackTarget = this.createFbo(width, height);
       this.feedbackFBOs.set(layerId, feedbackTarget);
     }
 
+    const prog = meta.shaderGroup === 'ext' ? this.fxExtProgram : this.fxProgram;
+
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
     gl.viewport(0, 0, width, height);
-    this.bindQuad(this.fxProgram);
+    this.bindQuad(prog);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, src.tex);
-    gl.uniform1i(gl.getUniformLocation(this.fxProgram, 'u_tex'), 0);
+    gl.uniform1i(gl.getUniformLocation(prog, 'u_tex'), 0);
 
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, feedbackTarget ? feedbackTarget.tex : src.tex);
-    gl.uniform1i(gl.getUniformLocation(this.fxProgram, 'u_feedbackTex'), 1);
+    gl.uniform1i(gl.getUniformLocation(prog, 'u_feedbackTex'), 1);
 
-    gl.uniform1i(gl.getUniformLocation(this.fxProgram, 'u_fxId'), POST_FX_INDEX[fx.type] ?? 0);
-    gl.uniform1f(gl.getUniformLocation(this.fxProgram, 'u_amount'), fx.amount);
-    gl.uniform1f(gl.getUniformLocation(this.fxProgram, 'u_paramA'), fx.paramA);
-    gl.uniform1f(gl.getUniformLocation(this.fxProgram, 'u_paramB'), fx.paramB);
-    gl.uniform1f(gl.getUniformLocation(this.fxProgram, 'u_time'), timeSec);
-    gl.uniform2f(gl.getUniformLocation(this.fxProgram, 'u_resolution'), width, height);
+    gl.uniform1i(gl.getUniformLocation(prog, 'u_fxId'), meta.shaderIndex);
+    gl.uniform1f(gl.getUniformLocation(prog, 'u_amount'), fx.amount);
+    gl.uniform1f(gl.getUniformLocation(prog, 'u_paramA'), fx.paramA);
+    gl.uniform1f(gl.getUniformLocation(prog, 'u_paramB'), fx.paramB);
+    gl.uniform1f(gl.getUniformLocation(prog, 'u_time'), opts.timeSec);
+    gl.uniform1f(gl.getUniformLocation(prog, 'u_speed'), fx.speed ?? 1);
+    gl.uniform1i(gl.getUniformLocation(prog, 'u_blendMode'), BLEND_INDEX[fx.blendMode ?? 'normal'] ?? 0);
+    gl.uniform2f(gl.getUniformLocation(prog, 'u_resolution'), width, height);
+    gl.uniform4f(
+      gl.getUniformLocation(prog, 'u_audio'),
+      audioOn ? opts.audio.volume * opts.audioReactivity : 0,
+      audioOn ? opts.audio.bass * opts.audioReactivity : 0,
+      audioOn ? opts.audio.mid * opts.audioReactivity : 0,
+      audioOn ? opts.audio.treble * opts.audioReactivity : 0,
+    );
+    gl.uniform1f(gl.getUniformLocation(prog, 'u_beat'), audioOn ? opts.audio.beat * opts.audioReactivity : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-    if (fx.type === 'trails' && feedbackTarget) {
+    if (usesFeedback && feedbackTarget) {
       this.copyTarget(dst, feedbackTarget, width, height);
     }
   }
@@ -898,9 +994,12 @@ export class WebGLCompositor {
     gl.deleteTexture(this.audioTex);
     gl.deleteTexture(this.mediaTex);
     gl.deleteBuffer(this.quadBuffer);
+    gl.deleteBuffer(this.flagMeshBuffer);
     gl.deleteProgram(this.bgProgram);
     gl.deleteProgram(this.genProgram);
     gl.deleteProgram(this.fxProgram);
+    gl.deleteProgram(this.fxExtProgram);
+    gl.deleteProgram(this.flagProgram);
     gl.deleteProgram(this.blendProgram);
     gl.deleteProgram(this.transitionProgram);
   }
