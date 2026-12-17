@@ -1,12 +1,17 @@
 import { Suspense, lazy, useMemo } from 'react';
 import { MainWorkspace } from './pages/MainWorkspace';
 import { assetUrl } from './utils/assetUrl';
+import { ALL_PANEL_IDS } from './data/workspaces';
+import type { DockPanelId } from './types/layout';
 
 const StageOutputPage = lazy(() =>
   import('./pages/StageOutputPage').then((m) => ({ default: m.StageOutputPage })),
 );
 const AudienceCamPage = lazy(() =>
   import('./pages/AudienceCamPage').then((m) => ({ default: m.AudienceCamPage })),
+);
+const DetachedPanelPage = lazy(() =>
+  import('./pages/DetachedPanelPage').then((m) => ({ default: m.DetachedPanelPage })),
 );
 
 function RouteLoadingFallback() {
@@ -38,6 +43,10 @@ export function App() {
     if (camCode && camCode.trim().length > 0) {
       return { kind: 'cam' as const, code: camCode.trim() };
     }
+    const panelParam = params.get('panel') as DockPanelId | null;
+    if (panelParam && ALL_PANEL_IDS.includes(panelParam)) {
+      return { kind: 'panel' as const, panelId: panelParam };
+    }
     return { kind: 'workspace' as const };
   }, []);
 
@@ -53,6 +62,14 @@ export function App() {
     return (
       <Suspense fallback={<RouteLoadingFallback />}>
         <AudienceCamPage sessionCode={route.code} />
+      </Suspense>
+    );
+  }
+
+  if (route.kind === 'panel') {
+    return (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <DetachedPanelPage panelId={route.panelId} />
       </Suspense>
     );
   }

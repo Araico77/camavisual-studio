@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  Grid3x3,
-  Layers,
-  ListMusic,
-  Magnet,
-  Maximize2,
-  Minimize2,
-  RotateCcw,
-} from 'lucide-react';
+import { Layers, ListMusic, Monitor, Sliders, Sparkles, X } from 'lucide-react';
 import type {
   AspectRatio,
   AudiencePeer,
@@ -33,8 +24,29 @@ import type {
   TransitionType,
   WorkspaceMode,
 } from '../types/visuals';
-import { ASPECT_RATIOS, GENERATOR_MAP } from '../data/catalogs';
+import type {
+  DockPanelId,
+  DockRemoteAction,
+  DockZone,
+  FloatingRect,
+  HistoryEntry,
+  InspectorTabId,
+  LeftRailTabId,
+  SavedCustomWorkspace,
+  UserPreferences,
+  WorkspaceLayout,
+  WorkspacePresetId,
+} from '../types/layout';
+import { GENERATOR_MAP } from '../data/catalogs';
 import { normalizeApariencia } from '../utils/apariencia';
+import {
+  ALL_PANEL_IDS,
+  PANEL_REGISTRY,
+  WORKSPACE_PRESETS,
+  cloneWorkspaceLayout,
+  mergeWithPresetDefaults,
+  validateWorkspaceLayout,
+} from '../data/workspaces';
 import {
   createDefaultShow,
   createDefaultSong,
@@ -47,30 +59,39 @@ import {
   deleteSong,
   loadActiveSongId,
   loadAllSongs,
+  loadCustomWorkspaces,
   loadExternalCameras,
   loadFavoriteFx,
   loadFavoriteLayers,
   loadFxPresets,
+  loadLastSelection,
   loadMediaBlobsForSong,
   loadShowFromLocal,
   loadStudioFromLocal,
+  loadUserPreferences,
+  loadWorkspaceLayout,
   loadWorkspaceMode,
   requestPersistentStorage,
   saveActiveSongId,
+  saveCustomWorkspaces,
   saveExternalCameras,
   saveFavoriteFx,
   saveFavoriteLayers,
   saveFxPresets,
+  saveLastSelection,
   saveMediaBlob,
   saveShowToLocal,
   saveSong,
   saveStudioToLocal,
+  saveUserPreferences,
+  saveWorkspaceLayout,
   saveWorkspaceMode,
 } from '../services/storage';
 import { AudioEngine } from '../services/audioEngine';
 import { MidiEngine } from '../services/midiEngine';
 import { MediaSourceManager, type VideoInputDeviceInfo } from '../services/mediaSources';
 import { StageSyncBus } from '../services/stageSync';
+import { DockSyncBus, openDetachedPanelWindow } from '../services/dockSync';
 import { GestureEngine } from '../services/gestureEngine';
 import { AudienceHostSession, type SignalingStatus } from '../services/audienceRtc';
 import { exportCanvasVideo } from '../services/videoExporter';
@@ -88,13 +109,19 @@ import {
   validateShowJson,
   validateSongBackupJson,
 } from '../utils/formatters';
-import { HeaderBar } from '../components/HeaderBar';
-import { LiveSidebar } from '../components/LiveSidebar';
-import { LayerStack } from '../components/LayerStack';
 import { LayerEditorDrawer } from '../components/LayerEditorDrawer';
-import { WebGLCanvas } from '../components/WebGLCanvas';
-import { TransformOverlay } from '../components/TransformOverlay';
-import { StudioWorkspace } from '../components/StudioWorkspace';
+import { StudioTopBar } from '../components/studio/StudioTopBar';
+import { CentralViewer } from '../components/studio/CentralViewer';
+import { LeftDockPanels } from '../components/studio/LeftDockPanels';
+import { DockedInspectorPanel } from '../components/studio/DockedInspectorPanel';
+import { BottomDockPanel } from '../components/studio/BottomDockPanel';
+import { StatusBar } from '../components/studio/StatusBar';
+import { DockPanelFrame } from '../components/dock/DockPanelFrame';
+import { DockDropOverlay } from '../components/dock/DockDropOverlay';
+import { CommandPaletteModal } from '../components/studio/CommandPaletteModal';
+import { ContextMenu, type ContextMenuState } from '../components/studio/ContextMenu';
+import { HelpModal, SettingsModal } from '../components/studio/HelpAndSettingsModals';
+import { Object3DInspectorSection } from '../components/inspector/Object3DInspectorSection';
 import { AddLayerModal } from '../components/modals/AddLayerModal';
 import { SetlistModal } from '../components/modals/SetlistModal';
 import { ExportVideoModal } from '../components/modals/ExportVideoModal';
@@ -156,7 +183,11 @@ export function MainWorkspace() {
   const [mediaBlobs, setMediaBlobs] = useState<MediaBlobRecord[]>([]);
 
   // Live scene state & transitions
-  const [editingSceneId, setEditingSceneId] = useState<string>(() => show.activeSceneId);
+  const initialSelection = useMemo(() => loadLastSelection(), []);
+  const [editingSceneId, setEditingSceneId] = useState<string>(() => {
+    const saved = initialSelection.editingSceneId;
+    return saved && show.scenes.some((s) => s.id === saved) ? saved : show.activeSceneId;
+  });
   const [liveSceneId, setLiveSceneId] = useState<string>(() => show.activeSceneId);
   const [prevLiveSceneId, setPrevLiveSceneId] = useState<string | null>(null);
   const [transitionProgress, setTransitionProgress] = useState<number>(1);
@@ -165,15 +196,45 @@ export function MainWorkspace() {
   const [autoPlay, setAutoPlay] = useState<boolean>(false);
 
   // Layer selection, Multi-select, Clipboard, Editor Drawer & Pro Tools
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(
+    () => initialSelection.selectedLayerId ?? show.scenes[0]?.layers[0]?.id ?? null,
+  );
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
   const [clipboardLayer, setClipboardLayer] = useState<Layer | null>(null);
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
   const [drawerInitialTab, setDrawerInitialTab] = useState<'params' | 'transform' | 'fx'>('params');
   const [shaderErrors, setShaderErrors] = useState<Record<string, string | null>>({});
-  const [showPreviewGrid, setShowPreviewGrid] = useState<boolean>(false);
-  const [snapEnabled, setSnapEnabled] = useState<boolean>(true);
   const [spacePanning, setSpacePanning] = useState<boolean>(false);
+
+  // Restructured Workspaces, OBS Docking & User Preferences
+  const [layout, setLayout] = useState<WorkspaceLayout>(() => loadWorkspaceLayout());
+  const [layoutUndoStack, setLayoutUndoStack] = useState<WorkspaceLayout[]>([]);
+  const [layoutRedoStack, setLayoutRedoStack] = useState<WorkspaceLayout[]>([]);
+  const [customWorkspaces, setCustomWorkspaces] = useState<SavedCustomWorkspace[]>(() =>
+    loadCustomWorkspaces(),
+  );
+  const [prefs, setPrefs] = useState<UserPreferences>(() => loadUserPreferences());
+  const [history, setHistory] = useState<HistoryEntry[]>([
+    { id: 'init', label: 'Sesión iniciada en Wow! Studio', timestamp: Date.now(), kind: 'show' },
+  ]);
+  const [draggingPanelId, setDraggingPanelId] = useState<DockPanelId | null>(null);
+  const [floatingOrder, setFloatingOrder] = useState<DockPanelId[]>([]);
+  const [detachedPanelIds, setDetachedPanelIds] = useState<DockPanelId[]>([]);
+  const detachedWindowsRef = useRef<Map<DockPanelId, Window>>(new Map());
+  const dockBusRef = useRef<DockSyncBus | null>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+
+  // Usability overlays & telemetry
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [pointerCoords, setPointerCoords] = useState<{ x: number; y: number } | null>(null);
+  const [loopPlayback, setLoopPlayback] = useState(true);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [mobileSection, setMobileSection] = useState<'visor' | 'recursos' | 'inspector' | 'capas'>('visor');
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
   // Fullscreen Stage container ref & state (Block 1)
   const stageMonitorRootRef = useRef<HTMLDivElement | null>(null);
@@ -207,7 +268,6 @@ export function MainWorkspace() {
   }>({ open: false, variant: 'live' });
   const [audienceModalOpen, setAudienceModalOpen] = useState<boolean>(false);
   const [gesturesPopoverOpen, setGesturesPopoverOpen] = useState<boolean>(false);
-  const [mobileLiveTab, setMobileLiveTab] = useState<'monitors' | 'playlist'>('monitors');
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>('');
 
   // Hardware & Realtime states
@@ -254,8 +314,66 @@ export function MainWorkspace() {
   const liveSceneIdRef = useRef(liveSceneId);
   liveSceneIdRef.current = liveSceneId;
 
-  const announce = useCallback((msg: string) => {
-    setLiveAnnouncement(msg);
+  const recordHistory = useCallback((label: string, kind: 'show' | 'layout' = 'show') => {
+    setHistory((prev) => [
+      { id: createId('hist'), label, timestamp: Date.now(), kind },
+      ...prev.slice(0, 49),
+    ]);
+  }, []);
+
+  const announce = useCallback(
+    (msg: string) => {
+      setLiveAnnouncement(msg);
+      if (msg) recordHistory(msg, 'show');
+    },
+    [recordHistory],
+  );
+
+  // Commit Layout change with Undo/Redo & Persistence
+  const commitLayout = useCallback(
+    (updater: (prev: WorkspaceLayout) => WorkspaceLayout, label?: string) => {
+      setLayout((prev) => {
+        const next = updater(prev);
+        setLayoutUndoStack((u) => [...u.slice(-29), prev]);
+        setLayoutRedoStack([]);
+        saveWorkspaceLayout(next);
+        return next;
+      });
+      if (label) recordHistory(label, 'layout');
+    },
+    [recordHistory],
+  );
+
+  const handleUndoLayout = useCallback(() => {
+    setLayoutUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1]!;
+      setLayoutRedoStack((r) => [...r, layoutRef.current]);
+      setLayout(last);
+      saveWorkspaceLayout(last);
+      recordHistory('Layout deshecho', 'layout');
+      return prev.slice(0, -1);
+    });
+  }, [recordHistory]);
+
+  const handleRedoLayout = useCallback(() => {
+    setLayoutRedoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev[prev.length - 1]!;
+      setLayoutUndoStack((u) => [...u, layoutRef.current]);
+      setLayout(next);
+      saveWorkspaceLayout(next);
+      recordHistory('Layout rehecho', 'layout');
+      return prev.slice(0, -1);
+    });
+  }, [recordHistory]);
+
+  const updatePrefs = useCallback((patch: Partial<UserPreferences>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      saveUserPreferences(next);
+      return next;
+    });
   }, []);
 
   // Commit Show change with Undo snapshot
@@ -1636,54 +1754,1205 @@ export function MainWorkspace() {
     setShaderErrors((prev) => (prev[layerId] === error ? prev : { ...prev, [layerId]: error }));
   }, []);
 
-  return (
-    <div className="ds-shell-bg ds-scanlines flex h-screen w-screen flex-col overflow-hidden text-[#F4F1EC] select-none">
-      {/* Screen-reader live region */}
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {liveAnnouncement}
-      </div>
+  // Selected layer in editing scene (auto-falls back to top layer so Inspector is always ready)
+  const activeSelectedLayer = useMemo(
+    () =>
+      editingScene.layers.find((l) => l.id === selectedLayerId) ??
+      editingScene.layers[0] ??
+      null,
+    [editingScene.layers, selectedLayerId],
+  );
 
-      {/* Global Header + Sources/Master Bar */}
-      <HeaderBar
-        mode={mode}
-        onModeChange={setMode}
-        saveStatus={saveStatus}
-        activeSongTitle={activeSong?.title || show.name}
-        onPrevSong={() => navigateSong(-1)}
-        onNextSong={() => navigateSong(1)}
-        onOpenSetlist={() => setSetlistOpen(true)}
-        canUndo={undoStack.length > 0}
-        canRedo={redoStack.length > 0}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        fps={fps}
-        resolutionScale={resolutionScale}
-        onResolutionChange={setResolutionScale}
-        midiCount={midiCount}
-        onOpenStage={() =>
-          window.open(assetUrl('?stage=1'), 'camavisual-stage', 'width=1280,height=720')
+  // Persist last selection
+  useEffect(() => {
+    saveLastSelection({
+      editingSceneId,
+      selectedLayerId,
+    });
+  }, [editingSceneId, selectedLayerId]);
+
+  // Track online/offline status
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Sync a layer mutation to BOTH editingScene and liveScene if present in both
+  const updateLayerSynced = useCallback(
+    (targetId: string, patch: Partial<Layer>) => {
+      const targetSceneIds = new Set<string>([editingSceneIdRef.current, liveSceneIdRef.current]);
+      commitShow((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((sc) =>
+          targetSceneIds.has(sc.id)
+            ? {
+                ...sc,
+                layers: sc.layers.map((l) => (l.id === targetId ? { ...l, ...patch } : l)),
+              }
+            : sc,
+        ),
+      }));
+    },
+    [commitShow],
+  );
+
+  // Workspace & OBS Docking Handlers
+  const handleSelectWorkspace = useCallback(
+    (wsId: WorkspacePresetId) => {
+      const preset = cloneWorkspaceLayout(WORKSPACE_PRESETS[wsId]);
+      // Keep any pinned panels visible & preserve saved multi-monitor windowBounds
+      const curPanels = layoutRef.current.panels;
+      for (const pid of ALL_PANEL_IDS) {
+        if (curPanels[pid].pinned) {
+          preset.panels[pid] = { ...curPanels[pid] };
+        } else if (curPanels[pid].windowBounds) {
+          preset.panels[pid].windowBounds = curPanels[pid].windowBounds;
         }
-        onOpenExport={() =>
-          setExportModalState({ open: true, variant: mode === 'studio' ? 'studio' : 'live' })
+      }
+      commitLayout(() => preset, `Espacio de trabajo: ${preset.name}`);
+      if (wsId === 'compacto') {
+        updatePrefs({ compactMode: true });
+      }
+      setMode(wsId === 'edicion' ? 'studio' : 'live');
+      announce(`Espacio cambiado a ${preset.name}`);
+    },
+    [commitLayout, updatePrefs, announce],
+  );
+
+  const handleDockPanelToZone = useCallback(
+    (panelId: DockPanelId, zone: DockZone) => {
+      const win = detachedWindowsRef.current.get(panelId);
+      if (win && !win.closed) {
+        try {
+          win.close();
+        } catch {
+          // Ignore
         }
-        onExportShowJson={handleExportShowJson}
-        onImportShowJson={(file) => void handleImportShowJson(file)}
-        onRestoreDefaultShow={handleRestoreDefaultShow}
+      }
+      detachedWindowsRef.current.delete(panelId);
+      setDetachedPanelIds(Array.from(detachedWindowsRef.current.keys()));
+
+      commitLayout((prev) => {
+        const next: WorkspaceLayout = {
+          ...prev,
+          panels: {
+            ...prev.panels,
+            [panelId]: {
+              ...prev.panels[panelId],
+              zone,
+              visible: true,
+              maximized: false,
+            },
+          },
+        };
+        if (zone === 'left' && ['medios', 'capas', 'escenas', 'efectos', 'cameras'].includes(panelId)) {
+          next.activeLeftTab = panelId as LeftRailTabId;
+        }
+        if (zone === 'bottom' && ['capas', 'timeline', 'audio', 'historial'].includes(panelId)) {
+          next.activeBottomTab = panelId as 'capas' | 'timeline' | 'audio' | 'historial';
+        }
+        return next;
+      }, `Panel ${PANEL_REGISTRY[panelId].shortTitle} acoplado en ${zone}`);
+
+      if (zone === 'floating') {
+        setFloatingOrder((prev) => [...prev.filter((id) => id !== panelId), panelId]);
+      }
+    },
+    [commitLayout],
+  );
+
+  const handlePopOutPanel = useCallback(
+    (panelId: DockPanelId) => {
+      const existing = detachedWindowsRef.current.get(panelId);
+      if (existing && !existing.closed) {
+        existing.focus();
+        return;
+      }
+      const savedBounds = layoutRef.current.panels[panelId]?.windowBounds;
+      const popup = openDetachedPanelWindow(panelId, savedBounds);
+      if (!popup) {
+        // Fallback smoothly to in-app floating window if browser blocks popups
+        handleDockPanelToZone(panelId, 'floating');
+        announce(`Ventana flotante activada para ${PANEL_REGISTRY[panelId].title}`);
+        return;
+      }
+      detachedWindowsRef.current.set(panelId, popup);
+      setDetachedPanelIds(Array.from(detachedWindowsRef.current.keys()));
+      commitLayout(
+        (prev) => ({
+          ...prev,
+          panels: {
+            ...prev.panels,
+            [panelId]: {
+              ...prev.panels[panelId],
+              zone: 'window',
+              visible: true,
+              maximized: false,
+            },
+          },
+        }),
+        `Panel desacoplado a ventana: ${PANEL_REGISTRY[panelId].title}`,
+      );
+      announce(`${PANEL_REGISTRY[panelId].title} abierto en ventana externa`);
+    },
+    [commitLayout, handleDockPanelToZone, announce],
+  );
+
+  const handleTogglePanelPin = useCallback(
+    (panelId: DockPanelId) => {
+      commitLayout((prev) => ({
+        ...prev,
+        panels: {
+          ...prev.panels,
+          [panelId]: {
+            ...prev.panels[panelId],
+            pinned: !prev.panels[panelId].pinned,
+          },
+        },
+      }));
+    },
+    [commitLayout],
+  );
+
+  const handleTogglePanelMaximize = useCallback(
+    (panelId: DockPanelId) => {
+      commitLayout((prev) => ({
+        ...prev,
+        panels: {
+          ...prev.panels,
+          [panelId]: {
+            ...prev.panels[panelId],
+            maximized: !prev.panels[panelId].maximized,
+          },
+        },
+      }));
+    },
+    [commitLayout],
+  );
+
+  const handleClosePanel = useCallback(
+    (panelId: DockPanelId) => {
+      const win = detachedWindowsRef.current.get(panelId);
+      if (win && !win.closed) {
+        try {
+          win.close();
+        } catch {
+          // Ignore
+        }
+      }
+      detachedWindowsRef.current.delete(panelId);
+      setDetachedPanelIds(Array.from(detachedWindowsRef.current.keys()));
+      commitLayout(
+        (prev) => ({
+          ...prev,
+          panels: {
+            ...prev.panels,
+            [panelId]: {
+              ...prev.panels[panelId],
+              visible: false,
+              maximized: false,
+              zone: prev.panels[panelId].zone === 'window' ? PANEL_REGISTRY[panelId].defaultZone : prev.panels[panelId].zone,
+            },
+          },
+        }),
+        `Panel ocultado: ${PANEL_REGISTRY[panelId].shortTitle}`,
+      );
+    },
+    [commitLayout],
+  );
+
+  const handleUpdateFloatingRect = useCallback(
+    (panelId: DockPanelId, rect: FloatingRect) => {
+      setLayout((prev) => {
+        const next: WorkspaceLayout = {
+          ...prev,
+          panels: {
+            ...prev.panels,
+            [panelId]: {
+              ...prev.panels[panelId],
+              floatingRect: rect,
+            },
+          },
+        };
+        saveWorkspaceLayout(next);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleFocusPanel = useCallback(
+    (panelId: DockPanelId) => {
+      const p = layoutRef.current.panels[panelId];
+      if (p.zone === 'window') {
+        const win = detachedWindowsRef.current.get(panelId);
+        if (win && !win.closed) {
+          win.focus();
+          return;
+        }
+      }
+      commitLayout((prev) => {
+        const next: WorkspaceLayout = {
+          ...prev,
+          panels: {
+            ...prev.panels,
+            [panelId]: {
+              ...prev.panels[panelId],
+              visible: true,
+              zone: prev.panels[panelId].zone === 'window' ? PANEL_REGISTRY[panelId].defaultZone : prev.panels[panelId].zone,
+            },
+          },
+        };
+        if (['medios', 'capas', 'escenas', 'efectos', 'cameras'].includes(panelId)) {
+          next.activeLeftTab = panelId as LeftRailTabId;
+        }
+        if (['capas', 'timeline', 'audio', 'historial'].includes(panelId)) {
+          next.activeBottomTab = panelId as 'capas' | 'timeline' | 'audio' | 'historial';
+        }
+        if (panelId === 'propiedades3d') {
+          next.activeRightTab = '3d';
+        }
+        return next;
+      });
+    },
+    [commitLayout],
+  );
+
+  const handleRestoreAllPanels = useCallback(() => {
+    for (const win of detachedWindowsRef.current.values()) {
+      if (!win.closed) {
+        try {
+          win.close();
+        } catch {
+          // Ignore
+        }
+      }
+    }
+    detachedWindowsRef.current.clear();
+    setDetachedPanelIds([]);
+    const fresh = cloneWorkspaceLayout(WORKSPACE_PRESETS[layoutRef.current.id]);
+    commitLayout(() => fresh, 'Todos los paneles restaurados');
+    announce('Paneles restaurados al espacio actual');
+  }, [commitLayout, announce]);
+
+  const handleSaveCustomWorkspace = useCallback(
+    (name: string) => {
+      const saved: SavedCustomWorkspace = {
+        id: createId('ws'),
+        name,
+        basePreset: layoutRef.current.id,
+        updatedAt: Date.now(),
+        layout: cloneWorkspaceLayout({ ...layoutRef.current, name, isCustom: true }),
+      };
+      setCustomWorkspaces((prev) => {
+        const next = [saved, ...prev.slice(0, 14)];
+        saveCustomWorkspaces(next);
+        return next;
+      });
+      announce(`Espacio personalizado guardado: ${name}`);
+    },
+    [announce],
+  );
+
+  const handleDuplicateWorkspace = useCallback(() => {
+    handleSaveCustomWorkspace(`${layoutRef.current.name} (Copia)`);
+  }, [handleSaveCustomWorkspace]);
+
+  const handleExportWorkspace = useCallback(() => {
+    downloadJsonFile(
+      `wow-studio-layout-${layoutRef.current.id}.json`,
+      layoutRef.current,
+    );
+    announce('Espacio de trabajo exportado a JSON');
+  }, [announce]);
+
+  const handleImportWorkspace = useCallback(
+    async (file: File) => {
+      try {
+        const parsed: unknown = JSON.parse(await file.text());
+        if (!validateWorkspaceLayout(parsed)) {
+          window.alert('El archivo de espacio de trabajo no es válido.');
+          return;
+        }
+        const merged = mergeWithPresetDefaults(parsed, 'personalizado');
+        commitLayout(() => merged, `Espacio importado: ${merged.name}`);
+        announce(`Espacio importado: ${merged.name}`);
+      } catch {
+        window.alert('No se pudo leer el archivo JSON de espacio de trabajo.');
+      }
+    },
+    [commitLayout, announce],
+  );
+
+  // Build snapshot for OBS Detached Windows
+  const buildDockSnapshot = useCallback(
+    () => ({
+      timestamp: Date.now(),
+      show,
+      studio,
+      editingSceneId,
+      liveSceneId,
+      selectedLayerId: activeSelectedLayer?.id ?? null,
+      selectedLayerIds,
+      activeWorkspaceId: layout.id,
+      activeInspectorTab: layout.activeRightTab,
+      favoriteFx,
+      fxPresets,
+      favorites,
+      resolutionScale,
+      fps,
+      audioSource,
+      vuLevel,
+      webcamActive,
+      screenActive,
+      externalCameras,
+      audienceCount: audiencePeers.length,
+      history,
+      studioPlaying,
+      studioPlayhead,
+      loopPlayback,
+      playbackSpeed,
+    }),
+    [
+      show,
+      studio,
+      editingSceneId,
+      liveSceneId,
+      activeSelectedLayer?.id,
+      selectedLayerIds,
+      layout.id,
+      layout.activeRightTab,
+      favoriteFx,
+      fxPresets,
+      favorites,
+      resolutionScale,
+      fps,
+      audioSource,
+      vuLevel,
+      webcamActive,
+      screenActive,
+      externalCameras,
+      audiencePeers.length,
+      history,
+      studioPlaying,
+      studioPlayhead,
+      loopPlayback,
+      playbackSpeed,
+    ],
+  );
+
+  const buildDockSnapshotRef = useRef(buildDockSnapshot);
+  buildDockSnapshotRef.current = buildDockSnapshot;
+
+  const handleRemoteDockActionRef = useRef<(action: DockRemoteAction) => void>(() => {});
+  handleRemoteDockActionRef.current = (action: DockRemoteAction) => {
+    switch (action.type) {
+      case 'SELECT_SCENE':
+        setEditingSceneId(action.sceneId);
+        break;
+      case 'LAUNCH_SCENE_LIVE':
+        launchSceneToLive(action.sceneId);
+        break;
+      case 'ADD_SCENE':
+        handleAddScene();
+        break;
+      case 'SELECT_LAYER':
+        setSelectedLayerId(action.layerId);
+        if (action.layerId) setSelectedLayerIds([action.layerId]);
+        break;
+      case 'UPDATE_LAYER':
+        updateLayerSynced(action.layerId, action.patch);
+        break;
+      case 'TOGGLE_LAYER_VISIBLE':
+        mutateEditingLayers((ls) =>
+          ls.map((l) => (l.id === action.layerId ? { ...l, visible: !l.visible } : l)),
+        );
+        break;
+      case 'TOGGLE_LAYER_LOCK':
+        mutateEditingLayers((ls) =>
+          ls.map((l) => (l.id === action.layerId ? { ...l, locked: !l.locked } : l)),
+        );
+        break;
+      case 'DUPLICATE_LAYER':
+        mutateEditingLayers((ls) => {
+          const idx = ls.findIndex((l) => l.id === action.layerId);
+          if (idx < 0) return ls;
+          const copy: Layer = {
+            ...structuredClone(ls[idx]!),
+            id: createId('layer'),
+            name: `${ls[idx]!.name} (Copia)`,
+          };
+          const next = [...ls];
+          next.splice(idx + 1, 0, copy);
+          return next;
+        });
+        break;
+      case 'DELETE_LAYER':
+        mutateEditingLayers((ls) => ls.filter((l) => l.id !== action.layerId));
+        break;
+      case 'SET_LAYER_BLEND':
+        updateLayerSynced(action.layerId, { blendMode: action.blendMode });
+        break;
+      case 'ADD_FX':
+        mutateEditingLayers((ls) =>
+          ls.map((l) =>
+            l.id === action.layerId ? { ...l, fx: [...l.fx, createPostFx(action.fxType)] } : l,
+          ),
+        );
+        break;
+      case 'REMOVE_FX':
+        mutateEditingLayers((ls) =>
+          ls.map((l) =>
+            l.id === action.layerId ? { ...l, fx: l.fx.filter((f) => f.id !== action.fxId) } : l,
+          ),
+        );
+        break;
+      case 'TOGGLE_FAVORITE_FX':
+        setFavoriteFx((prev) => {
+          const next = prev.includes(action.fxType)
+            ? prev.filter((f) => f !== action.fxType)
+            : [...prev, action.fxType];
+          saveFavoriteFx(next);
+          return next;
+        });
+        break;
+      case 'SAVE_FX_PRESET':
+        setFxPresets((prev) => {
+          const next = [action.preset, ...prev];
+          saveFxPresets(next);
+          return next;
+        });
+        break;
+      case 'DELETE_FX_PRESET':
+        setFxPresets((prev) => {
+          const next = prev.filter((p) => p.id !== action.presetId);
+          saveFxPresets(next);
+          return next;
+        });
+        break;
+      case 'ADD_GENERATOR':
+        handleAddLayer(action.generator);
+        break;
+      case 'TOGGLE_BLACKOUT':
+        commitShow((prev) => ({ ...prev, blackout: !prev.blackout }));
+        break;
+      case 'SET_MASTER_OPACITY':
+        commitShow((prev) => ({ ...prev, masterOpacity: action.value }));
+        break;
+      case 'SET_BPM':
+        commitShow((prev) => ({ ...prev, lfoBpm: action.bpm }));
+        audioEngineRef.current?.setBpm(action.bpm);
+        break;
+      case 'TAP_TEMPO':
+        handleTapTempo();
+        break;
+      case 'TOGGLE_DEMO_BEAT':
+        handleToggleDemoBeat();
+        break;
+      case 'TOGGLE_MIC':
+        void handleToggleMic();
+        break;
+      case 'SET_AUDIO_REACTIVITY':
+        commitShow((prev) => ({ ...prev, audioReactivity: action.value }));
+        break;
+      case 'SET_AUDIO_SMOOTH':
+        commitShow((prev) => ({ ...prev, audioSmooth: action.value }));
+        break;
+      case 'TOGGLE_WEBCAM':
+        void handleToggleWebcam();
+        break;
+      case 'TOGGLE_SCREEN':
+        void handleToggleScreen();
+        break;
+      case 'OPEN_AUDIENCE_MODAL':
+        setAudienceModalOpen(true);
+        break;
+      case 'SET_ASPECT_RATIO':
+        commitShow((prev) => ({ ...prev, aspectRatio: action.aspectRatio }));
+        break;
+      case 'UNDO':
+        handleUndo();
+        break;
+      case 'REDO':
+        handleRedo();
+        break;
+      case 'TOGGLE_PLAY':
+        setStudioPlaying((p) => !p);
+        break;
+      case 'SET_PLAYHEAD':
+        setStudioPlayhead(action.sec);
+        break;
+      case 'TOGGLE_LOOP':
+        setLoopPlayback((l) => !l);
+        break;
+      case 'SET_PLAYBACK_SPEED':
+        setPlaybackSpeed(action.speed);
+        break;
+      case 'UPDATE_SCENE':
+        updateScene(action.sceneId, action.patch);
+        break;
+    }
+  };
+
+  // Initialize OBS DockSyncBus (single source of truth)
+  useEffect(() => {
+    const bus = new DockSyncBus((msg) => {
+      if (msg.type === 'PING' || msg.type === 'REQUEST_SNAPSHOT') {
+        bus.post(
+          { type: 'PONG', panelId: msg.panelId, timestamp: Date.now() },
+          detachedWindowsRef.current.values(),
+        );
+        bus.post(
+          { type: 'STATE_SNAPSHOT', snapshot: buildDockSnapshotRef.current() },
+          detachedWindowsRef.current.values(),
+        );
+      } else if (msg.type === 'PANEL_BOUNDS_UPDATE' || msg.type === 'PANEL_OPENED') {
+        setLayout((prev) => {
+          const next: WorkspaceLayout = {
+            ...prev,
+            panels: {
+              ...prev.panels,
+              [msg.panelId]: {
+                ...prev.panels[msg.panelId],
+                windowBounds: msg.bounds,
+              },
+            },
+          };
+          saveWorkspaceLayout(next);
+          return next;
+        });
+      } else if (msg.type === 'PANEL_DOCK_BACK' || msg.type === 'PANEL_CLOSED') {
+        detachedWindowsRef.current.delete(msg.panelId);
+        setDetachedPanelIds(Array.from(detachedWindowsRef.current.keys()));
+        setLayout((prev) => {
+          const next: WorkspaceLayout = {
+            ...prev,
+            panels: {
+              ...prev.panels,
+              [msg.panelId]: {
+                ...prev.panels[msg.panelId],
+                zone: PANEL_REGISTRY[msg.panelId].defaultZone,
+                visible: true,
+              },
+            },
+          };
+          saveWorkspaceLayout(next);
+          return next;
+        });
+      } else if (msg.type === 'ACTION_DISPATCH') {
+        handleRemoteDockActionRef.current(msg.action);
+      }
+    });
+    dockBusRef.current = bus;
+
+    const cleanupClosed = window.setInterval(() => {
+      let changed = false;
+      for (const [pid, win] of detachedWindowsRef.current.entries()) {
+        if (win.closed) {
+          detachedWindowsRef.current.delete(pid);
+          changed = true;
+        }
+      }
+      if (changed) {
+        setDetachedPanelIds(Array.from(detachedWindowsRef.current.keys()));
+      }
+    }, 1500);
+
+    return () => {
+      window.clearInterval(cleanupClosed);
+      for (const win of detachedWindowsRef.current.values()) {
+        if (!win.closed) {
+          try {
+            win.close();
+          } catch {
+            // Ignore
+          }
+        }
+      }
+      detachedWindowsRef.current.clear();
+      bus.dispose();
+      dockBusRef.current = null;
+    };
+  }, []);
+
+  // Broadcast snapshot whenever relevant state updates and detached panels are open
+  useEffect(() => {
+    if (detachedPanelIds.length === 0) return;
+    dockBusRef.current?.post(
+      { type: 'STATE_SNAPSHOT', snapshot: buildDockSnapshot() },
+      detachedWindowsRef.current.values(),
+    );
+  }, [detachedPanelIds.length, buildDockSnapshot]);
+
+  // Stream shared canvas frames ONLY when Stage or Output panel is actually popped out (zero extra WebGL context!)
+  useEffect(() => {
+    const needsStage = detachedPanelIds.includes('stage');
+    const needsOutput = detachedPanelIds.includes('output');
+    if (!needsStage && !needsOutput) return;
+
+    const timer = window.setInterval(() => {
+      const bus = dockBusRef.current;
+      if (!bus) return;
+      if (needsStage) {
+        const stageCanvas = document.querySelector<HTMLCanvasElement>(
+          'canvas[aria-label="Monitor Salida Stage (Directo)"]',
+        );
+        if (stageCanvas && stageCanvas.width > 0 && stageCanvas.height > 0) {
+          try {
+            bus.post(
+              {
+                type: 'STAGE_FRAME',
+                dataUrl: stageCanvas.toDataURL('image/jpeg', 0.72),
+                width: stageCanvas.width,
+                height: stageCanvas.height,
+                timestamp: Date.now(),
+              },
+              detachedWindowsRef.current.values(),
+            );
+          } catch {
+            // Ignore tainted canvas
+          }
+        }
+      }
+      if (needsOutput) {
+        const previewCanvas = document.querySelector<HTMLCanvasElement>(
+          'canvas[aria-label="Monitor Preview (Edición)"]',
+        );
+        if (previewCanvas && previewCanvas.width > 0 && previewCanvas.height > 0) {
+          try {
+            bus.post(
+              {
+                type: 'PREVIEW_FRAME',
+                dataUrl: previewCanvas.toDataURL('image/jpeg', 0.72),
+                width: previewCanvas.width,
+                height: previewCanvas.height,
+                timestamp: Date.now(),
+              },
+              detachedWindowsRef.current.values(),
+            );
+          } catch {
+            // Ignore
+          }
+        }
+      }
+    }, 55);
+
+    return () => window.clearInterval(timer);
+  }, [detachedPanelIds]);
+
+  // Global Shortcuts for Command Palette (Ctrl+K), Save (Ctrl+S), and Layout Undo/Redo (Ctrl+Alt+Z/Y)
+  useEffect(() => {
+    const onGlobalKeys = (ev: KeyboardEvent) => {
+      const mod = ev.ctrlKey || ev.metaKey;
+      if (mod && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        setCommandPaletteOpen((o) => !o);
+        return;
+      }
+      if (mod && ev.key.toLowerCase() === 's') {
+        ev.preventDefault();
+        saveShowToLocal(showRef.current);
+        saveWorkspaceLayout(layoutRef.current);
+        setSaveStatus('saved');
+        announce('Proyecto y layout guardados');
+        return;
+      }
+      if (mod && ev.altKey && ev.key.toLowerCase() === 'z') {
+        ev.preventDefault();
+        handleUndoLayout();
+        return;
+      }
+      if (mod && ev.altKey && ev.key.toLowerCase() === 'y') {
+        ev.preventDefault();
+        handleRedoLayout();
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeys);
+    return () => window.removeEventListener('keydown', onGlobalKeys);
+  }, [announce, handleUndoLayout, handleRedoLayout]);
+
+  // Keep recent generators tracked
+  const handleAddGeneratorTracked = useCallback(
+    (gen: GeneratorId) => {
+      handleAddLayer(gen);
+      updatePrefs({
+        recentGenerators: [gen, ...prefs.recentGenerators.filter((g) => g !== gen)].slice(0, 12),
+      });
+    },
+    [handleAddLayer, prefs.recentGenerators, updatePrefs],
+  );
+
+  // Floating in-app panels
+  const floatingPanels = useMemo(
+    () => ALL_PANEL_IDS.filter((id) => layout.panels[id].visible && layout.panels[id].zone === 'floating'),
+    [layout.panels],
+  );
+
+  const leftPanelActiveId: DockPanelId =
+    layout.activeLeftTab === 'medios' ||
+    layout.activeLeftTab === 'capas' ||
+    layout.activeLeftTab === 'escenas' ||
+    layout.activeLeftTab === 'efectos' ||
+    layout.activeLeftTab === 'cameras'
+      ? (layout.activeLeftTab as DockPanelId)
+      : 'medios';
+
+  const leftDockVisible =
+    layout.leftWidth > 0 &&
+    (['escenas', 'medios', 'capas', 'efectos', 'cameras'] as DockPanelId[]).some(
+      (id) => layout.panels[id].visible && layout.panels[id].zone === 'left',
+    );
+  const rightDockVisible =
+    layout.rightWidth > 0 &&
+    ((layout.panels.inspector.visible && layout.panels.inspector.zone === 'right') ||
+      (layout.panels.propiedades3d.visible && layout.panels.propiedades3d.zone === 'right'));
+  const bottomDockVisible =
+    layout.bottomHeight > 0 &&
+    (['capas', 'timeline', 'audio', 'historial'] as DockPanelId[]).some(
+      (id) => layout.panels[id].visible && layout.panels[id].zone === 'bottom',
+    );
+
+  const bottomActivePanelId: DockPanelId =
+    layout.activeBottomTab === 'timeline'
+      ? 'timeline'
+      : layout.activeBottomTab === 'audio'
+        ? 'audio'
+        : layout.activeBottomTab === 'historial'
+          ? 'historial'
+          : 'capas';
+
+  const renderPanelContentById = (panelId: DockPanelId) => {
+    if (panelId === 'inspector') {
+      return (
+        <DockedInspectorPanel
+          layer={activeSelectedLayer}
+          activeTab={layout.activeRightTab}
+          onTabChange={(tab: InspectorTabId) =>
+            commitLayout((prev) => ({ ...prev, activeRightTab: tab }))
+          }
+          expertMode={prefs.expertMode}
+          shaderError={activeSelectedLayer ? shaderErrors[activeSelectedLayer.id] ?? null : null}
+          learningParamKey={learningParamKey}
+          favoriteFx={favoriteFx}
+          fxPresets={fxPresets}
+          onToggleFavoriteFx={(id) => {
+            setFavoriteFx((prev) => {
+              const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
+              saveFavoriteFx(next);
+              return next;
+            });
+          }}
+          onSaveFxPreset={(preset) => {
+            setFxPresets((prev) => {
+              const next = [preset, ...prev];
+              saveFxPresets(next);
+              return next;
+            });
+            announce(`Preset de efectos guardado: ${preset.name}`);
+          }}
+          onDeleteFxPreset={(presetId) => {
+            setFxPresets((prev) => {
+              const next = prev.filter((p) => p.id !== presetId);
+              saveFxPresets(next);
+              return next;
+            });
+          }}
+          onStartMidiLearn={(paramKey) => {
+            setLearningParamKey(paramKey);
+            midiEngineRef.current?.startLearn((cc) => {
+              setLearningParamKey(null);
+              if (!activeSelectedLayer) return;
+              const prevMod = activeSelectedLayer.modulations[paramKey] ?? {
+                source: 'midiCC' as const,
+                depth: 0.7,
+                smooth: 0.3,
+                lfoSpeed: 1,
+              };
+              updateLayerSynced(activeSelectedLayer.id, {
+                modulations: {
+                  ...activeSelectedLayer.modulations,
+                  [paramKey]: { ...prevMod, source: 'midiCC', midiCC: cc },
+                },
+              });
+            });
+          }}
+          onCancelMidiLearn={() => {
+            midiEngineRef.current?.cancelLearn();
+            setLearningParamKey(null);
+          }}
+          onUpdateLayer={(patch) => {
+            if (activeSelectedLayer) updateLayerSynced(activeSelectedLayer.id, patch);
+          }}
+          onReplaceLayerMedia={handleReplaceLayerMedia}
+          onDuplicateLayer={(layerId) =>
+            mutateEditingLayers((ls) => {
+              const idx = ls.findIndex((l) => l.id === layerId);
+              if (idx < 0) return ls;
+              const copy: Layer = {
+                ...structuredClone(ls[idx]!),
+                id: createId('layer'),
+                name: `${ls[idx]!.name} (Copia)`,
+              };
+              const next = [...ls];
+              next.splice(idx + 1, 0, copy);
+              setSelectedLayerId(copy.id);
+              return next;
+            })
+          }
+          onDeleteLayer={(layerId) => {
+            const doomed = editingScene.layers.find((l) => l.id === layerId);
+            if (doomed?.mediaUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.mediaUrl);
+            if (doomed?.videoUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.videoUrl);
+            mutateEditingLayers((ls) => ls.filter((l) => l.id !== layerId));
+            if (selectedLayerId === layerId) setSelectedLayerId(null);
+          }}
+          onExportLayerJson={(layer) =>
+            downloadJsonFile(`${layer.name.replace(/\s+/g, '_').toLowerCase()}.layer.json`, layer)
+          }
+          onQuickAddGenerator={handleAddGeneratorTracked}
+          onOpenAddLayer={() => setAddLayerOpen(true)}
+        />
+      );
+    }
+
+    if (panelId === 'propiedades3d') {
+      return (
+        <div className="cv-scroll flex-1 overflow-y-auto p-2.5">
+          {activeSelectedLayer?.generator === 'object3d' ? (
+            <Object3DInspectorSection
+              config={activeSelectedLayer.object3dConfig}
+              onChange={(object3dConfig) =>
+                updateLayerSynced(activeSelectedLayer.id, { object3dConfig })
+              }
+            />
+          ) : (
+            <div className="space-y-2 rounded-[4px] border border-white/12 bg-[#151517] p-3 text-center text-xs">
+              <p className="text-[#A9A5A0]">Selecciona o inserta un Objeto 3D para controlar modos de malla y sólido.</p>
+              <button
+                type="button"
+                onClick={() => handleAddGeneratorTracked('object3d')}
+                className="ds-btn-primary rounded-[3px] px-3 py-1 text-[11px] font-bold uppercase"
+              >
+                + Insertar Objeto 3D
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (panelId === 'escenas' || panelId === 'medios' || panelId === 'efectos' || panelId === 'cameras') {
+      return (
+        <LeftDockPanels
+          activeTab={panelId === 'cameras' ? 'cameras' : panelId}
+          onTabChange={(tab) => commitLayout((prev) => ({ ...prev, activeLeftTab: tab }))}
+          onOpenAddLayerModal={() => setAddLayerOpen(true)}
+          scenes={show.scenes}
+          editingSceneId={editingScene.id}
+          liveSceneId={liveScene.id}
+          globalTransitionSec={show.transitionSec}
+          onGlobalTransitionSecChange={(sec) =>
+            commitShow((prev) => ({ ...prev, transitionSec: sec }))
+          }
+          autoPlay={autoPlay}
+          onToggleAutoPlay={() => setAutoPlay((v) => !v)}
+          demo2Loading={demo2Loading}
+          onLoadDemo2={() => void handleLoadDemo2()}
+          onAddScene={handleAddScene}
+          onSelectEditScene={(id) => {
+            setEditingSceneId(id);
+            setSelectedLayerId(null);
+          }}
+          onLaunchSceneToLive={launchSceneToLive}
+          onToggleSceneAudio={(id) => {
+            const sc = show.scenes.find((s) => s.id === id);
+            if (sc) updateScene(id, { audioEnabled: !sc.audioEnabled });
+          }}
+          onExportScene={(id) =>
+            setExportModalState({ open: true, variant: 'live', sceneId: id })
+          }
+          onMoveScene={handleMoveScene}
+          onDuplicateScene={handleDuplicateScene}
+          onDeleteScene={handleDeleteScene}
+          onUpdateScene={updateScene}
+          onDropLayerOnScene={handleDropLayerOnScene}
+          uploadedAssets={uploadedAssets}
+          mediaBlobs={mediaBlobs}
+          favorites={favorites}
+          recentGenerators={prefs.recentGenerators}
+          onToggleFavoriteGen={(id) => {
+            setFavorites((prev) => {
+              const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
+              saveFavoriteLayers(next);
+              return next;
+            });
+          }}
+          onAddGenerator={handleAddGeneratorTracked}
+          onDropMediaFile={(file) => void handleDropMediaFile(file)}
+          onInsertUploadedAsset={(asset) => insertUploadedAssetToMonitors(asset)}
+          layers={editingScene.layers}
+          selectedLayerId={activeSelectedLayer?.id ?? null}
+          onSelectLayer={(id) => {
+            setSelectedLayerId(id);
+            setSelectedLayerIds([id]);
+          }}
+          onToggleLayerVisible={(id) =>
+            mutateEditingLayers((ls) =>
+              ls.map((l) => (l.id === id ? { ...l, visible: !l.visible } : l)),
+            )
+          }
+          selectedLayer={activeSelectedLayer}
+          favoriteFx={favoriteFx}
+          fxPresets={fxPresets}
+          onToggleFavoriteFx={(id) => {
+            setFavoriteFx((prev) => {
+              const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
+              saveFavoriteFx(next);
+              return next;
+            });
+          }}
+          onSaveFxPreset={(preset) => {
+            setFxPresets((prev) => {
+              const next = [preset, ...prev];
+              saveFxPresets(next);
+              return next;
+            });
+          }}
+          onDeleteFxPreset={(presetId) => {
+            setFxPresets((prev) => {
+              const next = prev.filter((p) => p.id !== presetId);
+              saveFxPresets(next);
+              return next;
+            });
+          }}
+          onUpdateSelectedLayer={(patch) => {
+            if (activeSelectedLayer) updateLayerSynced(activeSelectedLayer.id, patch);
+          }}
+          webcamActive={webcamActive}
+          onToggleWebcam={() => void handleToggleWebcam()}
+          screenActive={screenActive}
+          onToggleScreen={() => void handleToggleScreen()}
+          gestureConfig={gestureConfig}
+          onToggleGestures={() => void handleToggleGestures()}
+          onOpenGesturesPopover={() => setGesturesPopoverOpen((v) => !v)}
+          audienceCount={audiencePeers.length}
+          externalCameras={externalCameras}
+          onOpenAudienceModal={() => setAudienceModalOpen(true)}
+        />
+      );
+    }
+
+    return (
+      <BottomDockPanel
+        activeTab={
+          panelId === 'timeline'
+            ? 'timeline'
+            : panelId === 'audio'
+              ? 'audio'
+              : panelId === 'historial'
+                ? 'historial'
+                : 'capas'
+        }
+        onTabChange={(tab) => commitLayout((prev) => ({ ...prev, activeBottomTab: tab }))}
+        layers={editingScene.layers}
+        selectedLayer={activeSelectedLayer}
+        selectedLayerId={activeSelectedLayer?.id ?? null}
+        selectedLayerIds={selectedLayerIds}
+        hasClipboard={clipboardLayer !== null}
+        onSelectLayer={(id, additive) => {
+          if (additive) {
+            setSelectedLayerIds((prev) =>
+              prev.includes(id)
+                ? prev.filter((item) => item !== id)
+                : [...new Set([...prev, ...(selectedLayerId ? [selectedLayerId] : []), id])],
+            );
+            setSelectedLayerId(id);
+          } else {
+            setSelectedLayerId(id);
+            setSelectedLayerIds([id]);
+          }
+        }}
+        onEditLayer={(id) => {
+          setSelectedLayerId(id);
+          setSelectedLayerIds([id]);
+          if (window.innerWidth < 1024) {
+            setDrawerInitialTab('params');
+            setEditingLayerId(id);
+          } else {
+            commitLayout((prev) => ({
+              ...prev,
+              activeRightTab: 'apariencia',
+              panels: { ...prev.panels, inspector: { ...prev.panels.inspector, visible: true } },
+            }));
+          }
+        }}
+        onOpenFxLibrary={(id) => {
+          setSelectedLayerId(id);
+          setSelectedLayerIds([id]);
+          if (window.innerWidth < 1024) {
+            setDrawerInitialTab('fx');
+            setEditingLayerId(id);
+          } else {
+            commitLayout((prev) => ({
+              ...prev,
+              activeRightTab: 'efectos',
+              panels: { ...prev.panels, inspector: { ...prev.panels.inspector, visible: true } },
+            }));
+          }
+        }}
+        onOpenAddLayer={() => setAddLayerOpen(true)}
+        onDropMediaFile={(file) => void handleDropMediaFile(file)}
+        onLoadLayerJson={(file) => void handleImportLayerJson(file)}
+        onExportLayerJson={(layer) =>
+          downloadJsonFile(`${layer.name.replace(/\s+/g, '_').toLowerCase()}.layer.json`, layer)
+        }
+        onReorderLayers={(from, to) => {
+          mutateEditingLayers((ls) => {
+            const next = [...ls];
+            const [moved] = next.splice(from, 1);
+            if (moved) next.splice(to, 0, moved);
+            return next;
+          });
+        }}
+        onToggleVisible={(id) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (l.id === id ? { ...l, visible: !l.visible } : l)),
+          )
+        }
+        onToggleLock={(id) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (l.id === id ? { ...l, locked: !l.locked } : l)),
+          )
+        }
+        onRenameLayer={(id, name) =>
+          mutateEditingLayers((ls) => ls.map((l) => (l.id === id ? { ...l, name } : l)))
+        }
+        onToggleAudio={(id) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (l.id === id ? { ...l, audioEnabled: !l.audioEnabled } : l)),
+          )
+        }
+        onAddFx={(layerId, fxType: PostFxId) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (l.id === layerId ? { ...l, fx: [...l.fx, createPostFx(fxType)] } : l)),
+          )
+        }
+        onRemoveFx={(layerId, fxId) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) =>
+              l.id === layerId ? { ...l, fx: l.fx.filter((f) => f.id !== fxId) } : l,
+            ),
+          )
+        }
+        onToggleFxEnabled={(layerId, fxId) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) =>
+              l.id === layerId
+                ? {
+                    ...l,
+                    fx: l.fx.map((f) => (f.id === fxId ? { ...f, enabled: !f.enabled } : f)),
+                  }
+                : l,
+            ),
+          )
+        }
+        onBlendModeChange={(layerId, blendMode: BlendMode) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (l.id === layerId ? { ...l, blendMode } : l)),
+          )
+        }
+        onDuplicateLayer={(layerId) =>
+          mutateEditingLayers((ls) => {
+            const idx = ls.findIndex((l) => l.id === layerId);
+            if (idx < 0) return ls;
+            const copy: Layer = {
+              ...structuredClone(ls[idx]!),
+              id: createId('layer'),
+              name: `${ls[idx]!.name} (Copia)`,
+            };
+            const next = [...ls];
+            next.splice(idx + 1, 0, copy);
+            return next;
+          })
+        }
+        onDeleteLayer={(layerId) => {
+          const doomed = editingScene.layers.find((l) => l.id === layerId);
+          if (doomed?.mediaUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.mediaUrl);
+          if (doomed?.videoUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.videoUrl);
+          mutateEditingLayers((ls) => ls.filter((l) => l.id !== layerId));
+          if (editingLayerId === layerId) setEditingLayerId(null);
+          if (selectedLayerId === layerId) setSelectedLayerId(null);
+          setSelectedLayerIds((prev) => prev.filter((item) => item !== layerId));
+        }}
+        onCopySelected={() => {
+          const found = editingScene.layers.find((l) => l.id === activeSelectedLayer?.id);
+          if (found) {
+            setClipboardLayer(structuredClone(found));
+            announce(`Capa copiada: ${found.name}`);
+          }
+        }}
+        onPasteLayer={() => {
+          if (!clipboardLayer) return;
+          const pasted: Layer = {
+            ...structuredClone(clipboardLayer),
+            id: createId('layer'),
+            name: `${clipboardLayer.name} (Pegada)`,
+          };
+          mutateEditingLayers((ls) => [pasted, ...ls]);
+          setSelectedLayerId(pasted.id);
+          announce(`Capa pegada: ${pasted.name}`);
+        }}
+        onGroupSelected={() => {
+          if (selectedLayerIds.length < 2) return;
+          const grpId = createId('grp');
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (selectedLayerIds.includes(l.id) ? { ...l, groupId: grpId } : l)),
+          );
+          announce(`Grupo creado con ${selectedLayerIds.length} capas`);
+        }}
+        onUngroupSelected={() => {
+          const targets = new Set(
+            selectedLayerIds.length > 0
+              ? selectedLayerIds
+              : selectedLayerId
+                ? [selectedLayerId]
+                : [],
+          );
+          const groupIds = new Set(
+            editingScene.layers
+              .filter((l) => targets.has(l.id) && l.groupId)
+              .map((l) => l.groupId!),
+          );
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (l.groupId && groupIds.has(l.groupId) ? { ...l, groupId: undefined } : l)),
+          );
+          announce('Capas desagrupadas');
+        }}
+        onDistributeSelected={(axis) => {
+          const targets = editingScene.layers.filter((l) => selectedLayerIds.includes(l.id));
+          if (targets.length < 2) return;
+          mutateEditingLayers((ls) => {
+            const step = 1.4 / Math.max(1, targets.length - 1);
+            const idToOffset = new Map<string, number>();
+            targets.forEach((t, i) => idToOffset.set(t.id, Number((-0.7 + i * step).toFixed(2))));
+            return ls.map((l) => {
+              const val = idToOffset.get(l.id);
+              if (val === undefined) return l;
+              return { ...l, transform: { ...l.transform, [axis]: val, quad: undefined } };
+            });
+          });
+          announce(`Capas distribuidas en eje ${axis.toUpperCase()}`);
+        }}
         audioSource={audioSource}
         onToggleDemoBeat={handleToggleDemoBeat}
         onToggleMic={() => void handleToggleMic()}
         onUploadAudio={(file) => void handleUploadLiveAudio(file)}
-        webcamActive={webcamActive}
-        onToggleWebcam={() => void handleToggleWebcam()}
-        gestureConfig={gestureConfig}
-        handMetrics={handState}
-        onToggleGestures={() => void handleToggleGestures()}
-        gesturesPopoverOpen={gesturesPopoverOpen}
-        onToggleGesturesPopover={() => setGesturesPopoverOpen((v) => !v)}
-        screenActive={screenActive}
-        onToggleScreen={() => void handleToggleScreen()}
-        audienceCount={audiencePeers.length}
-        onOpenAudienceModal={() => setAudienceModalOpen(true)}
         bpm={show.lfoBpm}
         onBpmChange={(bpm) => {
           commitShow((prev) => ({ ...prev, lfoBpm: bpm }));
@@ -1699,48 +2968,235 @@ export function MainWorkspace() {
         onMasterOpacityChange={(v) => commitShow((prev) => ({ ...prev, masterOpacity: v }))}
         blackout={show.blackout}
         onToggleBlackout={() => commitShow((prev) => ({ ...prev, blackout: !prev.blackout }))}
+        globalTransitionSec={show.transitionSec}
+        onGlobalTransitionSecChange={(sec) =>
+          commitShow((prev) => ({ ...prev, transitionSec: sec }))
+        }
+        show={show}
+        studio={studio}
+        onUpdateStudio={setStudio}
+        mediaBlobs={mediaBlobs}
+        onUploadStudioAudio={(f) => void handleUploadStudioAudio(f)}
+        onUploadStudioVideo={(f) => void handleUploadStudioVideo(f)}
+        onLoadDemo2={() => void handleLoadDemo2()}
+        demo2Loading={demo2Loading}
+        onOpenStudioExport={() => setExportModalState({ open: true, variant: 'studio' })}
+        playheadSec={studioPlayhead}
+        onPlayheadChange={setStudioPlayhead}
+        isPlaying={studioPlaying}
+        onTogglePlay={() => setStudioPlaying((p) => !p)}
+        onStop={() => {
+          setStudioPlaying(false);
+          setStudioPlayhead(0);
+        }}
+        loopPlayback={loopPlayback}
+        onToggleLoop={() => setLoopPlayback((l) => !l)}
+        playbackSpeed={playbackSpeed}
+        onPlaybackSpeedChange={setPlaybackSpeed}
+        onAddMarkerAtPlayhead={() => {
+          setStudio((prev) => ({
+            ...prev,
+            sections: [
+              ...prev.sections,
+              {
+                id: createId('sec'),
+                label: 'Drop' as const,
+                startSec: Number(studioPlayhead.toFixed(1)),
+                color: '#FF2A1A',
+              },
+            ].sort((a, b) => a.startSec - b.startSec),
+          }));
+          announce(`Marcador añadido en ${studioPlayhead.toFixed(1)}s`);
+        }}
+        selectedClipId={selectedClipId}
+        onSelectClip={setSelectedClipId}
+        onSplitAtPlayhead={handleSplitAtPlayhead}
+        resolutionScale={resolutionScale}
+        audioRef={audioMetricsRef}
+        handRef={handMetricsRef}
+        midiRef={midiCCRef}
+        mediaResolver={mediaResolver}
+        onFps={setFps}
+        history={history}
+        canUndo={undoStack.length > 0}
+        canRedo={redoStack.length > 0}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+      />
+    );
+  };
+
+  const effectiveLeftWidth = prefs.compactMode ? Math.min(layout.leftWidth, 240) : layout.leftWidth;
+  const effectiveRightWidth = prefs.compactMode ? Math.min(layout.rightWidth, 300) : layout.rightWidth;
+  const effectiveBottomHeight = prefs.compactMode ? Math.min(layout.bottomHeight, 190) : layout.bottomHeight;
+
+  return (
+    <div className="ds-shell-bg ds-scanlines flex h-screen w-screen flex-col overflow-hidden text-[#F4F1EC] select-none">
+      {/* Screen-reader live region */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
+
+      {/* NEW MODERN NLE/OBS TOP BAR */}
+      <StudioTopBar
+        projectTitle={activeSong?.title || show.name}
+        saveStatus={saveStatus}
+        onSaveNow={() => {
+          saveShowToLocal(show);
+          saveWorkspaceLayout(layout);
+          setSaveStatus('saved');
+          announce('Proyecto y espacio de trabajo guardados');
+        }}
+        onPrevSong={() => navigateSong(-1)}
+        onNextSong={() => navigateSong(1)}
+        onOpenSetlist={() => setSetlistOpen(true)}
+        canUndo={undoStack.length > 0}
+        canRedo={redoStack.length > 0}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        canUndoLayout={layoutUndoStack.length > 0}
+        canRedoLayout={layoutRedoStack.length > 0}
+        onUndoLayout={handleUndoLayout}
+        onRedoLayout={handleRedoLayout}
+        layout={layout}
+        customWorkspaces={customWorkspaces}
+        onSelectWorkspace={handleSelectWorkspace}
+        onSelectCustomWorkspace={(cw) => {
+          const merged = mergeWithPresetDefaults(cw.layout, cw.basePreset);
+          commitLayout(() => merged, `Espacio cargado: ${cw.name}`);
+          announce(`Espacio cargado: ${cw.name}`);
+        }}
+        onSaveCustomWorkspace={handleSaveCustomWorkspace}
+        onDuplicateWorkspace={handleDuplicateWorkspace}
+        onResetWorkspace={handleRestoreAllPanels}
+        onExportWorkspace={handleExportWorkspace}
+        onImportWorkspace={(f) => void handleImportWorkspace(f)}
+        onTogglePanelVisible={(pid) => {
+          const cur = layout.panels[pid];
+          if (cur.zone === 'window') {
+            handleDockPanelToZone(pid, PANEL_REGISTRY[pid].defaultZone);
+          } else if (cur.visible) {
+            handleClosePanel(pid);
+          } else {
+            handleFocusPanel(pid);
+          }
+        }}
+        onRestoreAllPanels={handleRestoreAllPanels}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        onSendPreviewToLive={() => launchSceneToLive(editingScene.id)}
+        onOpenStageWindow={() =>
+          window.open(assetUrl('?stage=1'), 'camavisual-stage', 'width=1280,height=720')
+        }
+        onOpenExportVideo={() =>
+          setExportModalState({
+            open: true,
+            variant: layout.activeBottomTab === 'timeline' ? 'studio' : 'live',
+          })
+        }
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenHelp={() => setHelpOpen(true)}
+        blackout={show.blackout}
+        onToggleBlackout={() => commitShow((prev) => ({ ...prev, blackout: !prev.blackout }))}
+        connectionSummary={{
+          online: isOnline,
+          midiCount,
+          audienceCount: audiencePeers.length,
+          webcamActive,
+          screenActive,
+          detachedCount: detachedPanelIds.length,
+        }}
+        onOpenCamerasHub={() => setAudienceModalOpen(true)}
       />
 
-      {/* Main Content Area: LIVE vs ESTUDIO */}
-      {mode === 'live' ? (
-        <div className="flex flex-1 flex-col overflow-hidden min-h-0">
-          {/* Mobile/Tablet View Switcher (>= 44px touch targets) */}
-          <div className="flex items-center gap-1.5 border-b border-white/12 bg-[#0D0D0F] p-2 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileLiveTab('monitors')}
-              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[3px] border text-xs font-bold uppercase tracking-[0.08em] ${
-                mobileLiveTab === 'monitors'
-                  ? 'border-[#FF2A1A] bg-[#A80D12] text-white'
-                  : 'border-white/12 bg-[#151517] text-[#A9A5A0]'
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Monitores y Capas</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileLiveTab('playlist')}
-              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[3px] border text-xs font-bold uppercase tracking-[0.08em] ${
-                mobileLiveTab === 'playlist'
-                  ? 'border-[#FF2A1A] bg-[#A80D12] text-white'
-                  : 'border-white/12 bg-[#151517] text-[#A9A5A0]'
-              }`}
-            >
-              <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Playlist ({show.scenes.length})</span>
-            </button>
+      {/* Brief Dismissible Onboarding Banner */}
+      {!prefs.onboardingDismissed && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#FF2A1A]/35 bg-[#5E0B10]/30 px-3 py-1 text-[11px] text-[#F4F1EC]">
+          <div className="flex flex-wrap items-center gap-2">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#FF2A1A]" aria-hidden="true" />
+            <span>
+              <strong>Nuevo Estudio Modular:</strong> cambia entre 10 espacios de trabajo, pulsa{' '}
+              <kbd className="rounded bg-[#0D0D0F] px-1 py-0.5 text-[10px]">Ctrl+K</kbd> para la paleta global y usa{' '}
+              <strong>↗</strong> o arrastra cabeceras para desacoplar cualquier panel a otro monitor estilo OBS.
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => updatePrefs({ onboardingDismissed: true })}
+            aria-label="Cerrar aviso de bienvenida"
+            className="rounded p-0.5 text-[#A9A5A0] hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
-          {/* 12-Column Responsive Live Console */}
-          <div className="grid flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12 min-h-0">
-            {/* Left Sidebar */}
-            <div
-              className={`h-full min-h-0 lg:col-span-3 ${
-                mobileLiveTab === 'playlist' ? 'block' : 'hidden lg:block'
+      {/* Responsive Mobile/Tablet 4-Section Switcher (>= 44px touch targets) */}
+      <nav
+        aria-label="Navegación móvil del estudio"
+        className="grid shrink-0 grid-cols-4 gap-1 border-b border-white/12 bg-[#0D0D0F] p-1.5 lg:hidden"
+      >
+        {(
+          [
+            { id: 'visor', label: 'Visor', icon: Monitor },
+            { id: 'recursos', label: 'Recursos', icon: ListMusic },
+            { id: 'inspector', label: 'Inspector', icon: Sliders },
+            { id: 'capas', label: 'Capas', icon: Layers },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = mobileSection === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMobileSection(tab.id)}
+              className={`flex min-h-[44px] items-center justify-center gap-1 rounded-[3px] border text-[11px] font-bold uppercase ${
+                active
+                  ? 'border-[#FF2A1A] bg-[#A80D12] text-white'
+                  : 'border-white/12 bg-[#151517] text-[#A9A5A0]'
               }`}
             >
-              <LiveSidebar
+              <Icon className="h-3.5 w-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* UNIFIED 3-COLUMN + BOTTOM DOCKABLE STUDIO BODY */}
+      <div className="flex flex-1 overflow-hidden min-h-0">
+        {/* LEFT DOCKABLE SIDEBAR */}
+        {leftDockVisible && (
+          <aside
+            style={{ width: `${effectiveLeftWidth}px` }}
+            className={`shrink-0 border-r border-white/12 bg-[#0D0D0F] flex-col overflow-hidden min-h-0 ${
+              mobileSection === 'recursos' ? 'flex w-full! lg:w-auto!' : 'hidden lg:flex'
+            }`}
+          >
+            <DockPanelFrame
+              panel={layout.panels[leftPanelActiveId]}
+              badge={
+                layout.activeLeftTab === 'escenas'
+                  ? String(show.scenes.length)
+                  : layout.activeLeftTab === 'capas'
+                    ? String(editingScene.layers.length)
+                    : undefined
+              }
+              onStartDragPanel={setDraggingPanelId}
+              onEndDragPanel={(pid, outside) => {
+                setDraggingPanelId(null);
+                if (outside) handlePopOutPanel(pid);
+              }}
+              onChangeZone={handleDockPanelToZone}
+              onPopOutWindow={handlePopOutPanel}
+              onTogglePin={handleTogglePanelPin}
+              onToggleMaximize={handleTogglePanelMaximize}
+              onClose={handleClosePanel}
+            >
+              <LeftDockPanels
+                activeTab={layout.activeLeftTab}
+                onTabChange={(tab) => commitLayout((prev) => ({ ...prev, activeLeftTab: tab }))}
+                onOpenAddLayerModal={() => setAddLayerOpen(true)}
                 scenes={show.scenes}
                 editingSceneId={editingScene.id}
                 liveSceneId={liveScene.id}
@@ -1770,469 +3226,425 @@ export function MainWorkspace() {
                 onDeleteScene={handleDeleteScene}
                 onUpdateScene={updateScene}
                 onDropLayerOnScene={handleDropLayerOnScene}
-              />
-            </div>
-
-            {/* Right Main Stage & Layer Stack */}
-            <main
-              aria-label="Monitores de directo y pila de capas"
-              className={`cv-scroll flex flex-col gap-3 overflow-y-auto p-3 lg:col-span-9 min-h-0 ${
-                mobileLiveTab === 'monitors' ? 'flex' : 'hidden lg:flex'
-              }`}
-            >
-              {/* Preview / Live Editorial Control Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-white/12 bg-[#0D0D0F] px-3 py-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-[2px] border border-white/20 bg-[#151517] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#F4F1EC]">
-                    PREVIEW · EDITANDO
-                  </span>
-                  <span className="max-w-[200px] truncate text-sm font-bold tracking-[-0.01em] text-[#F4F1EC]">
-                    {editingScene.name}
-                  </span>
-
-                  {/* Aspect Ratio Selector */}
-                  <div
-                    role="group"
-                    aria-label="Relación de aspecto"
-                    className="inline-flex items-center rounded-[3px] border border-white/12 bg-[#070707] p-0.5"
-                  >
-                    {ASPECT_RATIOS.map((ar) => (
-                      <button
-                        key={ar.id}
-                        type="button"
-                        aria-pressed={show.aspectRatio === ar.id}
-                        onClick={() =>
-                          commitShow((prev) => ({ ...prev, aspectRatio: ar.id as AspectRatio }))
-                        }
-                        className={`rounded-[2px] px-2 py-0.5 ds-tabular text-[11px] font-semibold transition-colors ${
-                          show.aspectRatio === ar.id
-                            ? 'bg-[#A80D12] text-white border border-[#FF2A1A]'
-                            : 'text-[#A9A5A0] hover:text-[#F4F1EC]'
-                        }`}
-                      >
-                        {ar.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => launchSceneToLive(editingScene.id)}
-                    title="Enviar escena en edición a Directo (Enter)"
-                    className="ds-btn-primary inline-flex items-center gap-1.5 rounded-[3px] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.1em]"
-                  >
-                    <span>ENVIAR A DIRECTO</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-
-                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A9A5A0]">
-                    <input
-                      type="checkbox"
-                      checked={autoLive}
-                      onChange={(ev) => setAutoLive(ev.target.checked)}
-                      className="accent-[#FF2A1A]"
-                    />
-                    <span>Auto-Live</span>
-                  </label>
-
-                  <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#FF2A1A]/60 bg-[#5E0B10]/65 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#F4F1EC]">
-                    <span className="ds-signal-dot h-1.5 w-1.5 rounded-full bg-[#FF2A1A]" />
-                    <span className="max-w-[140px] truncate">{liveScene.name}</span>
-                    <span>· LIVE</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Dual Monitors: CONSTRUYENDO + SALIDA STAGE */}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="flex flex-col rounded-[4px] border border-white/12 bg-[#0D0D0F] p-2.5">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 pb-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <span className="rounded-[2px] border border-white/15 bg-[#151517] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#F4F1EC]">
-                        CONSTRUYENDO
-                      </span>
-                      <span className="max-w-[140px] truncate text-[11px] font-medium text-[#A9A5A0]">
-                        {editingScene.name}
-                      </span>
-                    </div>
-
-                    {/* Pro Transform & Guides Mini-Toolbar */}
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setShowPreviewGrid((v) => !v)}
-                        aria-pressed={showPreviewGrid}
-                        title="Mostrar/ocultar cuadrícula de guía"
-                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                          showPreviewGrid
-                            ? 'border-[#FF2A1A] bg-[#5E0B10] text-white'
-                            : 'border-white/12 bg-[#151517] text-[#A9A5A0] hover:text-[#F4F1EC]'
-                        }`}
-                      >
-                        <Grid3x3 className="inline h-3 w-3" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSnapEnabled((v) => !v)}
-                        aria-pressed={snapEnabled}
-                        title="Activar/desactivar snapping y guías"
-                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                          snapEnabled
-                            ? 'border-[#50C878]/70 bg-[#50C878]/15 text-[#50C878]'
-                            : 'border-white/12 bg-[#151517] text-[#A9A5A0] hover:text-[#F4F1EC]'
-                        }`}
-                      >
-                        <Magnet className="inline h-3 w-3" aria-hidden="true" />
-                      </button>
-                      {selectedLayerId && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            mutateEditingLayers((ls) =>
-                              ls.map((l) =>
-                                l.id === selectedLayerId
-                                  ? {
-                                      ...l,
-                                      transform: {
-                                        x: 0,
-                                        y: 0,
-                                        layerScale: 1,
-                                        contentScale: 1,
-                                        rotation: 0,
-                                        width: 1,
-                                        height: 1,
-                                        skewX: 0,
-                                        skewY: 0,
-                                        lockAspect: false,
-                                        showMeshGrid: l.transform.showMeshGrid,
-                                        quad: undefined,
-                                      },
-                                    }
-                                  : l,
-                              ),
-                            )
-                          }
-                          title="Restablecer malla y transformación de la capa seleccionada"
-                          className="rounded-[2px] border border-white/12 bg-[#151517] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#A9A5A0] hover:border-[#FF2A1A] hover:text-[#F4F1EC]"
-                        >
-                          <RotateCcw className="inline h-3 w-3" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-1 items-center justify-center">
-                    <WebGLCanvas
-                      sceneA={editingScene}
-                      aspectRatio={show.aspectRatio}
-                      resolutionScale={resolutionScale}
-                      bpm={show.lfoBpm}
-                      audioReactivity={show.audioReactivity}
-                      masterOpacity={1}
-                      blackout={false}
-                      audioRef={audioMetricsRef}
-                      handRef={handMetricsRef}
-                      midiRef={midiCCRef}
-                      mediaResolver={mediaResolver}
-                      onShaderError={handleShaderError}
-                      label="Monitor Construyendo (Preview)"
-                    >
-                      <TransformOverlay
-                        layers={editingScene.layers}
-                        selectedLayer={
-                          editingScene.layers.find((l) => l.id === selectedLayerId) ?? null
-                        }
-                        showGrid={showPreviewGrid}
-                        snapEnabled={snapEnabled}
-                        spacePanning={spacePanning}
-                        onUpdateTransform={(layerId: string, nextTransform: LayerTransform) =>
-                          mutateEditingLayers((ls) =>
-                            ls.map((l) =>
-                              l.id === layerId ? { ...l, transform: nextTransform } : l,
-                            ),
-                          )
-                        }
-                      />
-                    </WebGLCanvas>
-                  </div>
-                </div>
-
-                <div className="flex flex-col rounded-[4px] border border-[#A80D12] bg-[#0D0D0F] p-2.5 shadow-[inset_0_1px_0_rgba(255,42,26,0.22)]">
-                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-[#A80D12]/50 pb-1.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#FF2A1A]/70 bg-[#5E0B10] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white">
-                      <span className="ds-signal-dot h-1.5 w-1.5 rounded-full bg-[#FF2A1A]" />
-                      SALIDA STAGE
-                    </span>
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="truncate text-[11px] font-semibold text-[#A9A5A0]">
-                        {show.blackout ? 'BLACKOUT ACTIVO' : liveScene.name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleStageMonitorFullscreen()}
-                        title="Pantalla completa sobre contenedor raíz Stage (conserva vídeo, pantalla compartida y cámaras)"
-                        aria-label={stageFullscreen ? 'Salir de pantalla completa Stage' : 'Pantalla completa Stage'}
-                        className="ds-btn-secondary inline-flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-[10px] font-bold uppercase"
-                      >
-                        {stageFullscreen ? (
-                          <Minimize2 className="h-3 w-3 text-[#FF2A1A]" aria-hidden="true" />
-                        ) : (
-                          <Maximize2 className="h-3 w-3 text-[#FF2A1A]" aria-hidden="true" />
-                        )}
-                        <span className="hidden sm:inline">{stageFullscreen ? 'Salir' : 'Pantalla Completa'}</span>
-                      </button>
-                    </div>
-                  </div>
-                  {/* Fullscreen root container: NO overflow:hidden, NO transform on ancestor */}
-                  <div
-                    ref={stageMonitorRootRef}
-                    className={`flex flex-1 items-center justify-center ${
-                      stageFullscreen ? 'h-screen w-screen bg-black p-0' : ''
-                    }`}
-                  >
-                    <WebGLCanvas
-                      sceneA={prevLiveScene && transitionProgress < 0.999 ? prevLiveScene : liveScene}
-                      sceneB={prevLiveScene && transitionProgress < 0.999 ? liveScene : null}
-                      transitionProgress={transitionProgress}
-                      transitionType={activeTransitionType}
-                      aspectRatio={show.aspectRatio}
-                      resolutionScale={resolutionScale}
-                      bpm={show.lfoBpm}
-                      audioReactivity={show.audioReactivity}
-                      masterOpacity={show.masterOpacity}
-                      blackout={show.blackout}
-                      audioRef={audioMetricsRef}
-                      handRef={handMetricsRef}
-                      midiRef={midiCCRef}
-                      mediaResolver={mediaResolver}
-                      onFullscreenChange={() => mediaManagerRef.current?.ensureVideosPlaying()}
-                      onFps={setFps}
-                      label="Monitor Salida Stage (Directo)"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* SCENE LAYERS Stack */}
-              <LayerStack
-                layers={editingScene.layers}
-                selectedLayerId={selectedLayerId}
-                selectedLayerIds={selectedLayerIds}
-                hasClipboard={clipboardLayer !== null}
-                onSelectLayer={(id, additive) => {
-                  if (additive) {
-                    setSelectedLayerIds((prev) =>
-                      prev.includes(id)
-                        ? prev.filter((item) => item !== id)
-                        : [...new Set([...prev, ...(selectedLayerId ? [selectedLayerId] : []), id])],
-                    );
-                    setSelectedLayerId(id);
-                  } else {
-                    setSelectedLayerId(id);
-                    setSelectedLayerIds([id]);
-                  }
-                }}
-                onEditLayer={(id) => {
-                  setSelectedLayerId(id);
-                  setSelectedLayerIds([id]);
-                  setDrawerInitialTab('params');
-                  setEditingLayerId(id);
-                }}
-                onOpenFxLibrary={(id) => {
-                  setSelectedLayerId(id);
-                  setSelectedLayerIds([id]);
-                  setDrawerInitialTab('fx');
-                  setEditingLayerId(id);
-                }}
-                onOpenAddLayer={() => setAddLayerOpen(true)}
-                onDropMediaFile={(file) => void handleDropMediaFile(file)}
-                onLoadLayerJson={(file) => void handleImportLayerJson(file)}
-                onExportLayerJson={(layer) =>
-                  downloadJsonFile(`${layer.name.replace(/\s+/g, '_').toLowerCase()}.layer.json`, layer)
-                }
-                onReorderLayers={(from, to) => {
-                  mutateEditingLayers((ls) => {
-                    const next = [...ls];
-                    const [moved] = next.splice(from, 1);
-                    if (moved) next.splice(to, 0, moved);
+                uploadedAssets={uploadedAssets}
+                mediaBlobs={mediaBlobs}
+                favorites={favorites}
+                recentGenerators={prefs.recentGenerators}
+                onToggleFavoriteGen={(id) => {
+                  setFavorites((prev) => {
+                    const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
+                    saveFavoriteLayers(next);
                     return next;
                   });
                 }}
-                onToggleVisible={(id) =>
+                onAddGenerator={handleAddGeneratorTracked}
+                onDropMediaFile={(file) => void handleDropMediaFile(file)}
+                onInsertUploadedAsset={(asset) => insertUploadedAssetToMonitors(asset)}
+                layers={editingScene.layers}
+                selectedLayerId={activeSelectedLayer?.id ?? null}
+                onSelectLayer={(id) => {
+                  setSelectedLayerId(id);
+                  setSelectedLayerIds([id]);
+                }}
+                onToggleLayerVisible={(id) =>
                   mutateEditingLayers((ls) =>
                     ls.map((l) => (l.id === id ? { ...l, visible: !l.visible } : l)),
                   )
                 }
-                onToggleLock={(id) =>
-                  mutateEditingLayers((ls) =>
-                    ls.map((l) => (l.id === id ? { ...l, locked: !l.locked } : l)),
-                  )
-                }
-                onRenameLayer={(id, name) =>
-                  mutateEditingLayers((ls) =>
-                    ls.map((l) => (l.id === id ? { ...l, name } : l)),
-                  )
-                }
-                onToggleAudio={(id) =>
-                  mutateEditingLayers((ls) =>
-                    ls.map((l) => (l.id === id ? { ...l, audioEnabled: !l.audioEnabled } : l)),
-                  )
-                }
-                onAddFx={(layerId, fxType: PostFxId) =>
-                  mutateEditingLayers((ls) =>
-                    ls.map((l) => (l.id === layerId ? { ...l, fx: [...l.fx, createPostFx(fxType)] } : l)),
-                  )
-                }
-                onRemoveFx={(layerId, fxId) =>
-                  mutateEditingLayers((ls) =>
-                    ls.map((l) =>
-                      l.id === layerId ? { ...l, fx: l.fx.filter((f) => f.id !== fxId) } : l,
-                    ),
-                  )
-                }
-                onBlendModeChange={(layerId, blendMode: BlendMode) =>
-                  mutateEditingLayers((ls) =>
-                    ls.map((l) => (l.id === layerId ? { ...l, blendMode } : l)),
-                  )
-                }
-                onDuplicateLayer={(layerId) =>
-                  mutateEditingLayers((ls) => {
-                    const idx = ls.findIndex((l) => l.id === layerId);
-                    if (idx < 0) return ls;
-                    const copy: Layer = {
-                      ...structuredClone(ls[idx]!),
-                      id: createId('layer'),
-                      name: `${ls[idx]!.name} (Copia)`,
-                    };
-                    const next = [...ls];
-                    next.splice(idx + 1, 0, copy);
+                selectedLayer={activeSelectedLayer}
+                favoriteFx={favoriteFx}
+                fxPresets={fxPresets}
+                onToggleFavoriteFx={(id) => {
+                  setFavoriteFx((prev) => {
+                    const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
+                    saveFavoriteFx(next);
                     return next;
-                  })
-                }
-                onDeleteLayer={(layerId) => {
-                  const doomed = editingScene.layers.find((l) => l.id === layerId);
-                  if (doomed?.mediaUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.mediaUrl);
-                  if (doomed?.videoUrl) mediaManagerRef.current?.invalidateMediaUrl(doomed.videoUrl);
-                  mutateEditingLayers((ls) => ls.filter((l) => l.id !== layerId));
-                  if (editingLayerId === layerId) setEditingLayerId(null);
-                  if (selectedLayerId === layerId) setSelectedLayerId(null);
-                  setSelectedLayerIds((prev) => prev.filter((item) => item !== layerId));
-                }}
-                onCopySelected={() => {
-                  const found = editingScene.layers.find((l) => l.id === selectedLayerId);
-                  if (found) {
-                    setClipboardLayer(structuredClone(found));
-                    announce(`Capa copiada: ${found.name}`);
-                  }
-                }}
-                onPasteLayer={() => {
-                  if (!clipboardLayer) return;
-                  const pasted: Layer = {
-                    ...structuredClone(clipboardLayer),
-                    id: createId('layer'),
-                    name: `${clipboardLayer.name} (Pegada)`,
-                  };
-                  mutateEditingLayers((ls) => [pasted, ...ls]);
-                  setSelectedLayerId(pasted.id);
-                  announce(`Capa pegada: ${pasted.name}`);
-                }}
-                onGroupSelected={() => {
-                  if (selectedLayerIds.length < 2) return;
-                  const grpId = createId('grp');
-                  mutateEditingLayers((ls) =>
-                    ls.map((l) => (selectedLayerIds.includes(l.id) ? { ...l, groupId: grpId } : l)),
-                  );
-                  announce(`Grupo creado con ${selectedLayerIds.length} capas`);
-                }}
-                onUngroupSelected={() => {
-                  const targets = new Set(selectedLayerIds.length > 0 ? selectedLayerIds : selectedLayerId ? [selectedLayerId] : []);
-                  const groupIds = new Set(
-                    editingScene.layers
-                      .filter((l) => targets.has(l.id) && l.groupId)
-                      .map((l) => l.groupId!),
-                  );
-                  mutateEditingLayers((ls) =>
-                    ls.map((l) => (l.groupId && groupIds.has(l.groupId) ? { ...l, groupId: undefined } : l)),
-                  );
-                  announce('Capas desagrupadas');
-                }}
-                onDistributeSelected={(axis) => {
-                  const targets = editingScene.layers.filter((l) => selectedLayerIds.includes(l.id));
-                  if (targets.length < 2) return;
-                  mutateEditingLayers((ls) => {
-                    const step = 1.4 / Math.max(1, targets.length - 1);
-                    const idToOffset = new Map<string, number>();
-                    targets.forEach((t, i) => idToOffset.set(t.id, Number((-0.7 + i * step).toFixed(2))));
-                    return ls.map((l) => {
-                      const val = idToOffset.get(l.id);
-                      if (val === undefined) return l;
-                      return {
-                        ...l,
-                        transform: {
-                          ...l.transform,
-                          [axis]: val,
-                          quad: undefined,
-                        },
-                      };
-                    });
                   });
-                  announce(`Capas distribuidas en eje ${axis.toUpperCase()}`);
                 }}
+                onSaveFxPreset={(preset) => {
+                  setFxPresets((prev) => {
+                    const next = [preset, ...prev];
+                    saveFxPresets(next);
+                    return next;
+                  });
+                  announce(`Preset de efectos guardado: ${preset.name}`);
+                }}
+                onDeleteFxPreset={(presetId) => {
+                  setFxPresets((prev) => {
+                    const next = prev.filter((p) => p.id !== presetId);
+                    saveFxPresets(next);
+                    return next;
+                  });
+                }}
+                onUpdateSelectedLayer={(patch) => {
+                  if (activeSelectedLayer) updateLayerSynced(activeSelectedLayer.id, patch);
+                }}
+                webcamActive={webcamActive}
+                onToggleWebcam={() => void handleToggleWebcam()}
+                screenActive={screenActive}
+                onToggleScreen={() => void handleToggleScreen()}
+                gestureConfig={gestureConfig}
+                onToggleGestures={() => void handleToggleGestures()}
+                onOpenGesturesPopover={() => setGesturesPopoverOpen((v) => !v)}
+                audienceCount={audiencePeers.length}
+                externalCameras={externalCameras}
+                onOpenAudienceModal={() => setAudienceModalOpen(true)}
               />
-            </main>
-          </div>
-        </div>
-      ) : (
-        <StudioWorkspace
-          show={show}
-          studio={studio}
-          onUpdateStudio={setStudio}
-          mediaBlobs={mediaBlobs}
-          onUploadStudioAudio={(f) => void handleUploadStudioAudio(f)}
-          onUploadStudioVideo={(f) => void handleUploadStudioVideo(f)}
-          onLoadDemo2={() => void handleLoadDemo2()}
-          demo2Loading={demo2Loading}
-          onOpenStudioExport={() => setExportModalState({ open: true, variant: 'studio' })}
-          playheadSec={studioPlayhead}
-          onPlayheadChange={setStudioPlayhead}
-          isPlaying={studioPlaying}
-          onTogglePlay={() => setStudioPlaying((p) => !p)}
-          onStop={() => {
-            setStudioPlaying(false);
-            setStudioPlayhead(0);
-          }}
-          selectedClipId={selectedClipId}
-          onSelectClip={setSelectedClipId}
-          onSplitAtPlayhead={handleSplitAtPlayhead}
-          resolutionScale={resolutionScale}
-          audioRef={audioMetricsRef}
-          handRef={handMetricsRef}
-          midiRef={midiCCRef}
-          mediaResolver={mediaResolver}
-          onFps={setFps}
-        />
-      )}
+            </DockPanelFrame>
+          </aside>
+        )}
 
-      {/* Sober Editorial Footer Strip */}
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/12 bg-[#070707] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A9A5A0]">
-        <div className="flex flex-wrap items-center gap-2">
-          <img src={assetUrl('icons/icon-small.svg')} alt="" className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="text-[#F4F1EC]">Wow! Studio</span>
-          <span className="text-white/20">|</span>
-          <span className="normal-case tracking-[0.04em] text-[#A9A5A0]">
-            App creada por <strong className="text-[#F4F1EC]">Josi Ayensa</strong> · Modificada y editada por{' '}
-            <strong className="text-[#F4F1EC]">Rubén Araico</strong>
-          </span>
-        </div>
-        <div className="flex items-center gap-2 ds-tabular">
-          <span>{show.aspectRatio}</span>
-          <span className="text-white/20">|</span>
-          <span>{show.lfoBpm} BPM</span>
-          <span className="hidden xl:inline text-white/20">|</span>
-          <span className="hidden xl:inline">ENTER: DIRECTO · B: BLACKOUT · CTRL+Z: DESHACER</span>
-        </div>
-      </footer>
+        {/* CENTER COLUMN: CENTRAL VIEWER + BOTTOM DOCK */}
+        <main className="flex flex-1 flex-col overflow-hidden min-w-0 min-h-0">
+          {/* Central Viewer */}
+          <div
+            className={`flex flex-1 flex-col overflow-hidden min-h-0 ${
+              mobileSection === 'visor' ? 'flex' : 'hidden lg:flex'
+            }`}
+          >
+            <CentralViewer
+              editingScene={editingScene}
+              liveScene={liveScene}
+              prevLiveScene={prevLiveScene}
+              transitionProgress={transitionProgress}
+              transitionType={activeTransitionType}
+              aspectRatio={show.aspectRatio}
+              onAspectRatioChange={(aspectRatio: AspectRatio) =>
+                commitShow((prev) => ({ ...prev, aspectRatio }))
+              }
+              resolutionScale={resolutionScale}
+              onResolutionScaleChange={setResolutionScale}
+              bpm={show.lfoBpm}
+              audioReactivity={show.audioReactivity}
+              masterOpacity={show.masterOpacity}
+              blackout={show.blackout}
+              autoLive={autoLive}
+              onToggleAutoLive={() => setAutoLive((v) => !v)}
+              onSendToLive={() => launchSceneToLive(editingScene.id)}
+              viewerMode={layout.viewerMode}
+              onViewerModeChange={(viewerMode) =>
+                commitLayout((prev) => ({ ...prev, viewerMode }), `Visor: ${viewerMode}`)
+              }
+              prefs={prefs}
+              onUpdatePrefs={updatePrefs}
+              selectedLayerId={activeSelectedLayer?.id ?? null}
+              spacePanning={spacePanning}
+              onUpdateLayerTransform={(layerId: string, nextTransform: LayerTransform) =>
+                mutateEditingLayers((ls) =>
+                  ls.map((l) => (l.id === layerId ? { ...l, transform: nextTransform } : l)),
+                )
+              }
+              onResetSelectedTransform={() => {
+                if (!activeSelectedLayer) return;
+                updateLayerSynced(activeSelectedLayer.id, {
+                  transform: {
+                    x: 0,
+                    y: 0,
+                    layerScale: 1,
+                    contentScale: 1,
+                    rotation: 0,
+                    width: 1,
+                    height: 1,
+                    skewX: 0,
+                    skewY: 0,
+                    lockAspect: false,
+                    showMeshGrid: activeSelectedLayer.transform.showMeshGrid,
+                    quad: undefined,
+                  },
+                });
+              }}
+              stageMonitorRootRef={stageMonitorRootRef}
+              stageFullscreen={stageFullscreen}
+              onToggleStageFullscreen={() => void handleToggleStageMonitorFullscreen()}
+              onPopOutPanel={handlePopOutPanel}
+              onPointerCoords={setPointerCoords}
+              onContextMenuRequest={(ev, targetId) => {
+                ev.preventDefault();
+                const found =
+                  editingScene.layers.find((l) => l.id === targetId) ?? activeSelectedLayer ?? null;
+                setContextMenu({ x: ev.clientX, y: ev.clientY, layer: found });
+              }}
+              audioRef={audioMetricsRef}
+              handRef={handMetricsRef}
+              midiRef={midiCCRef}
+              mediaResolver={mediaResolver}
+              onEnsureVideosPlaying={() => mediaManagerRef.current?.ensureVideosPlaying()}
+              onShaderError={handleShaderError}
+              onFps={setFps}
+            />
+          </div>
+
+          {/* Bottom Dockable Panel (Capas, Timeline, Audio & Mezclador, Cola FX, Historial) */}
+          {bottomDockVisible && (
+            <div
+              style={{
+                height: mobileSection === 'capas' ? '100%' : `${effectiveBottomHeight}px`,
+              }}
+              className={`shrink-0 border-t border-white/12 bg-[#0D0D0F] flex-col overflow-hidden ${
+                mobileSection === 'capas' ? 'flex flex-1' : 'hidden lg:flex'
+              }`}
+            >
+              <DockPanelFrame
+                panel={layout.panels[bottomActivePanelId]}
+                onStartDragPanel={setDraggingPanelId}
+                onEndDragPanel={(pid, outside) => {
+                  setDraggingPanelId(null);
+                  if (outside) handlePopOutPanel(pid);
+                }}
+                onChangeZone={handleDockPanelToZone}
+                onPopOutWindow={handlePopOutPanel}
+                onTogglePin={handleTogglePanelPin}
+                onToggleMaximize={handleTogglePanelMaximize}
+                onClose={handleClosePanel}
+              >
+                {renderPanelContentById(bottomActivePanelId)}
+              </DockPanelFrame>
+            </div>
+          )}
+        </main>
+
+        {/* RIGHT DOCKABLE INSPECTOR PANEL */}
+        {rightDockVisible && (
+          <aside
+            style={{ width: `${effectiveRightWidth}px` }}
+            className={`shrink-0 border-l border-white/12 bg-[#0D0D0F] flex-col overflow-hidden min-h-0 ${
+              mobileSection === 'inspector' ? 'flex w-full! lg:w-auto!' : 'hidden lg:flex'
+            }`}
+          >
+            <DockPanelFrame
+              panel={
+                layout.panels.inspector.visible && layout.panels.inspector.zone === 'right'
+                  ? layout.panels.inspector
+                  : layout.panels.propiedades3d
+              }
+              subtitle={activeSelectedLayer?.name}
+              onStartDragPanel={setDraggingPanelId}
+              onEndDragPanel={(pid, outside) => {
+                setDraggingPanelId(null);
+                if (outside) handlePopOutPanel(pid);
+              }}
+              onChangeZone={handleDockPanelToZone}
+              onPopOutWindow={handlePopOutPanel}
+              onTogglePin={handleTogglePanelPin}
+              onToggleMaximize={handleTogglePanelMaximize}
+              onClose={handleClosePanel}
+            >
+              {renderPanelContentById(
+                layout.panels.inspector.visible && layout.panels.inspector.zone === 'right'
+                  ? 'inspector'
+                  : 'propiedades3d',
+              )}
+            </DockPanelFrame>
+          </aside>
+        )}
+      </div>
+
+      {/* FLOATING IN-APP OBS PANELS */}
+      {floatingPanels.map((pid) => {
+        const zOrder = 45 + Math.max(0, floatingOrder.indexOf(pid));
+        return (
+          <DockPanelFrame
+            key={pid}
+            panel={layout.panels[pid]}
+            isFloating
+            floatingZIndex={zOrder}
+            onFocusFloating={(id) =>
+              setFloatingOrder((prev) => [...prev.filter((x) => x !== id), id])
+            }
+            onUpdateFloatingRect={handleUpdateFloatingRect}
+            onChangeZone={handleDockPanelToZone}
+            onPopOutWindow={handlePopOutPanel}
+            onTogglePin={handleTogglePanelPin}
+            onToggleMaximize={handleTogglePanelMaximize}
+            onClose={handleClosePanel}
+          >
+            {renderPanelContentById(pid)}
+          </DockPanelFrame>
+        );
+      })}
+
+      {/* OBS DRAG-AND-DROP DOCKING ZONES OVERLAY */}
+      <DockDropOverlay
+        draggingPanelId={draggingPanelId}
+        onDropOnZone={(pid, zone) => {
+          setDraggingPanelId(null);
+          handleDockPanelToZone(pid, zone);
+        }}
+        onPopOutPanel={(pid) => {
+          setDraggingPanelId(null);
+          handlePopOutPanel(pid);
+        }}
+        onCancel={() => setDraggingPanelId(null)}
+      />
+
+      {/* PRO TELEMETRY STATUS BAR */}
+      <StatusBar
+        aspectRatio={show.aspectRatio}
+        resolutionScale={resolutionScale}
+        fps={fps}
+        bpm={show.lfoBpm}
+        webglOk={Object.values(shaderErrors).every((e) => !e)}
+        systemMessage={liveAnnouncement}
+        pointerCoords={pointerCoords}
+        selectedLayer={activeSelectedLayer}
+        detachedCount={detachedPanelIds.length}
+      />
+
+      {/* COMMAND PALETTE (Ctrl+K) */}
+      <CommandPaletteModal
+        isOpen={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        scenes={show.scenes}
+        hasSelectedLayer={Boolean(activeSelectedLayer)}
+        onSelectWorkspace={handleSelectWorkspace}
+        onPopOutPanel={handlePopOutPanel}
+        onFocusPanel={handleFocusPanel}
+        onAddGenerator={handleAddGeneratorTracked}
+        onApplyFx={(fxId) => {
+          if (!activeSelectedLayer) return;
+          mutateEditingLayers((ls) =>
+            ls.map((l) =>
+              l.id === activeSelectedLayer.id ? { ...l, fx: [...l.fx, createPostFx(fxId)] } : l,
+            ),
+          );
+          announce(`Efecto aplicado: ${fxId}`);
+        }}
+        onSelectScene={(id) => {
+          setEditingSceneId(id);
+          setSelectedLayerId(null);
+        }}
+        onRunQuickAction={(actionId) => {
+          if (actionId === 'addLayer') setAddLayerOpen(true);
+          else if (actionId === 'sendLive') launchSceneToLive(editingScene.id);
+          else if (actionId === 'blackout')
+            commitShow((prev) => ({ ...prev, blackout: !prev.blackout }));
+          else if (actionId === 'openStage')
+            window.open(assetUrl('?stage=1'), 'camavisual-stage', 'width=1280,height=720');
+          else if (actionId === 'openAudience') setAudienceModalOpen(true);
+          else if (actionId === 'openExport')
+            setExportModalState({ open: true, variant: 'live' });
+          else if (actionId === 'undo') handleUndo();
+          else if (actionId === 'redo') handleRedo();
+          else if (actionId === 'resetLayout') handleRestoreAllPanels();
+          else if (actionId === 'toggleExpert') updatePrefs({ expertMode: !prefs.expertMode });
+          else if (actionId === 'toggleCompact') updatePrefs({ compactMode: !prefs.compactMode });
+        }}
+      />
+
+      {/* CONTEXT MENU */}
+      <ContextMenu
+        menu={contextMenu}
+        hasClipboard={clipboardLayer !== null}
+        onClose={() => setContextMenu(null)}
+        onAddLayer={() => setAddLayerOpen(true)}
+        onOpenFx={(layerId) => {
+          setSelectedLayerId(layerId);
+          commitLayout((prev) => ({
+            ...prev,
+            activeRightTab: 'efectos',
+            panels: { ...prev.panels, inspector: { ...prev.panels.inspector, visible: true } },
+          }));
+        }}
+        onToggleVisible={(id) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (l.id === id ? { ...l, visible: !l.visible } : l)),
+          )
+        }
+        onToggleLock={(id) =>
+          mutateEditingLayers((ls) =>
+            ls.map((l) => (l.id === id ? { ...l, locked: !l.locked } : l)),
+          )
+        }
+        onDuplicate={(layerId) =>
+          mutateEditingLayers((ls) => {
+            const idx = ls.findIndex((l) => l.id === layerId);
+            if (idx < 0) return ls;
+            const copy: Layer = {
+              ...structuredClone(ls[idx]!),
+              id: createId('layer'),
+              name: `${ls[idx]!.name} (Copia)`,
+            };
+            const next = [...ls];
+            next.splice(idx + 1, 0, copy);
+            return next;
+          })
+        }
+        onCopy={() => {
+          if (activeSelectedLayer) {
+            setClipboardLayer(structuredClone(activeSelectedLayer));
+            announce(`Capa copiada: ${activeSelectedLayer.name}`);
+          }
+        }}
+        onPaste={() => {
+          if (!clipboardLayer) return;
+          const pasted: Layer = {
+            ...structuredClone(clipboardLayer),
+            id: createId('layer'),
+            name: `${clipboardLayer.name} (Pegada)`,
+          };
+          mutateEditingLayers((ls) => [pasted, ...ls]);
+          setSelectedLayerId(pasted.id);
+        }}
+        onFitTransform={(layerId) =>
+          updateLayerSynced(layerId, {
+            transform: {
+              x: 0,
+              y: 0,
+              layerScale: 1,
+              contentScale: 1,
+              rotation: 0,
+              width: 1,
+              height: 1,
+              skewX: 0,
+              skewY: 0,
+              quad: undefined,
+            },
+          })
+        }
+        onResetTransform={(layerId) =>
+          updateLayerSynced(layerId, {
+            transform: {
+              x: 0,
+              y: 0,
+              layerScale: 1,
+              contentScale: 1,
+              rotation: 0,
+              width: 1,
+              height: 1,
+              skewX: 0,
+              skewY: 0,
+              lockAspect: false,
+              quad: undefined,
+            },
+          })
+        }
+        onSendToLive={() => launchSceneToLive(editingScene.id)}
+        onDelete={(layerId) =>
+          mutateEditingLayers((ls) => ls.filter((l) => l.id !== layerId))
+        }
+      />
+
+      {/* SETTINGS & HELP MODALS */}
+      <SettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        prefs={prefs}
+        onUpdatePrefs={updatePrefs}
+        resolutionScale={resolutionScale}
+        onResolutionChange={setResolutionScale}
+        onExportShowJson={handleExportShowJson}
+        onImportShowJson={(file) => void handleImportShowJson(file)}
+        onRestoreDefaultShow={handleRestoreDefaultShow}
+        onExportWorkspace={handleExportWorkspace}
+        onImportWorkspace={(file) => void handleImportWorkspace(file)}
+        onResetWorkspace={handleRestoreAllPanels}
+      />
+
+      <HelpModal
+        isOpen={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        onResetOnboarding={() => updatePrefs({ onboardingDismissed: false })}
+      />
 
       {/* Drawers, Modals & Popovers */}
       <LayerEditorDrawer

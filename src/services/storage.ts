@@ -9,6 +9,17 @@ import type {
   StudioState,
   WorkspaceMode,
 } from '../types/visuals';
+import type {
+  SavedCustomWorkspace,
+  UserPreferences,
+  WorkspaceLayout,
+} from '../types/layout';
+import {
+  DEFAULT_USER_PREFERENCES,
+  WORKSPACE_PRESETS,
+  cloneWorkspaceLayout,
+  mergeWithPresetDefaults,
+} from '../data/workspaces';
 import { createDefaultShow, createDefaultSong, createDefaultStudioState } from '../data/defaultShow';
 import { GENERATOR_MAP, createDefaultFlagConfig } from '../data/catalogs';
 import { normalizeApariencia } from '../utils/apariencia';
@@ -24,6 +35,10 @@ export const STORAGE_KEYS = {
   FAVORITE_FX: 'camavisual_favorite_fx_v1',
   FX_PRESETS: 'camavisual_fx_presets_v1',
   EXTERNAL_CAMERAS: 'camavisual_external_cameras_v1',
+  WORKSPACE_LAYOUT: 'wow_studio_workspace_layout_v1',
+  CUSTOM_WORKSPACES: 'wow_studio_custom_workspaces_v1',
+  USER_PREFS: 'wow_studio_user_prefs_v1',
+  LAST_SELECTION: 'wow_studio_last_selection_v1',
 } as const;
 
 const DB_NAME = 'camavisual_library_v1';
@@ -471,6 +486,100 @@ export async function deleteMediaBlob(mediaId: string): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
     db.close();
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadWorkspaceLayout(): WorkspaceLayout {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.WORKSPACE_LAYOUT);
+    if (!raw) {
+      // Migrate smoothly from legacy mode preference
+      const legacyMode = loadWorkspaceMode();
+      return cloneWorkspaceLayout(
+        legacyMode === 'studio' ? WORKSPACE_PRESETS.edicion : WORKSPACE_PRESETS.directo,
+      );
+    }
+    const parsed = JSON.parse(raw) as Partial<WorkspaceLayout>;
+    return mergeWithPresetDefaults(parsed, 'edicion');
+  } catch {
+    return cloneWorkspaceLayout(WORKSPACE_PRESETS.edicion);
+  }
+}
+
+export function saveWorkspaceLayout(layout: WorkspaceLayout): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.WORKSPACE_LAYOUT, JSON.stringify(layout));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function loadCustomWorkspaces(): SavedCustomWorkspace[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_WORKSPACES);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SavedCustomWorkspace[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomWorkspaces(list: SavedCustomWorkspace[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.CUSTOM_WORKSPACES, JSON.stringify(list));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadUserPreferences(): UserPreferences {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.USER_PREFS);
+    if (!raw) return { ...DEFAULT_USER_PREFERENCES };
+    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    return {
+      ...DEFAULT_USER_PREFERENCES,
+      ...parsed,
+      recentGenerators: Array.isArray(parsed.recentGenerators) ? parsed.recentGenerators : [],
+      recentFx: Array.isArray(parsed.recentFx) ? parsed.recentFx : [],
+      favoritePanels: Array.isArray(parsed.favoritePanels)
+        ? parsed.favoritePanels
+        : DEFAULT_USER_PREFERENCES.favoritePanels,
+    };
+  } catch {
+    return { ...DEFAULT_USER_PREFERENCES };
+  }
+}
+
+export function saveUserPreferences(prefs: UserPreferences): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.USER_PREFS, JSON.stringify(prefs));
+  } catch {
+    // Ignore
+  }
+}
+
+export interface PersistedSelection {
+  editingSceneId?: string;
+  selectedLayerId?: string | null;
+}
+
+export function loadLastSelection(): PersistedSelection {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.LAST_SELECTION);
+    if (!raw) return {};
+    return JSON.parse(raw) as PersistedSelection;
+  } catch {
+    return {};
+  }
+}
+
+export function saveLastSelection(sel: PersistedSelection): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.LAST_SELECTION, JSON.stringify(sel));
   } catch {
     // Ignore
   }
