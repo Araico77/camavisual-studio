@@ -6,6 +6,46 @@ import { WebGLCompositor } from '../engine/webglCompositor';
 import { assetUrl } from './assetUrl';
 
 const previewCache = new Map<GeneratorId, string>();
+let sharedPreviewCanvas: HTMLCanvasElement | null = null;
+let sharedPreviewCompositor: WebGLCompositor | null = null;
+let previewIdleDisposeTimer: number | null = null;
+
+function disposeSharedPreviewContext(): void {
+  if (previewIdleDisposeTimer !== null) {
+    window.clearTimeout(previewIdleDisposeTimer);
+    previewIdleDisposeTimer = null;
+  }
+  if (sharedPreviewCompositor) {
+    sharedPreviewCompositor.dispose(true);
+    sharedPreviewCompositor = null;
+  }
+  sharedPreviewCanvas = null;
+}
+
+function getSharedPreviewResources(): { canvas: HTMLCanvasElement; compositor: WebGLCompositor } {
+  if (previewIdleDisposeTimer !== null) {
+    window.clearTimeout(previewIdleDisposeTimer);
+    previewIdleDisposeTimer = null;
+  }
+  if (!sharedPreviewCanvas || !sharedPreviewCompositor || sharedPreviewCompositor.isContextLost()) {
+    disposeSharedPreviewContext();
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    sharedPreviewCanvas = canvas;
+    sharedPreviewCompositor = new WebGLCompositor(canvas);
+  }
+  return { canvas: sharedPreviewCanvas, compositor: sharedPreviewCompositor };
+}
+
+function scheduleSharedPreviewCleanup(): void {
+  if (previewIdleDisposeTimer !== null) {
+    window.clearTimeout(previewIdleDisposeTimer);
+  }
+  previewIdleDisposeTimer = window.setTimeout(() => {
+    disposeSharedPreviewContext();
+  }, 3500);
+}
 
 const MEDIA_SKIP_IDS = new Set<GeneratorId>([
   'image',
@@ -79,13 +119,8 @@ export function generatePreviewsForIds(ids: GeneratorId[]): Record<string, strin
     return getCachedGeneratorPreviews();
   }
 
-  const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 180;
-
-  let compositor: WebGLCompositor | null = null;
   try {
-    compositor = new WebGLCompositor(canvas);
+    const { canvas, compositor } = getSharedPreviewResources();
     const audio = buildSampleAudio();
 
     pending.forEach((id, idx) => {
@@ -127,7 +162,7 @@ export function generatePreviewsForIds(ids: GeneratorId[]): Record<string, strin
         layers: [layer],
       };
 
-      compositor!.render({
+      compositor.render({
         timeSec: 2.6 + (idx % 7) * 0.55,
         bpm: 124,
         audio,
@@ -151,7 +186,7 @@ export function generatePreviewsForIds(ids: GeneratorId[]): Record<string, strin
   } catch {
     // WebGL unavailable in environment
   } finally {
-    compositor?.dispose();
+    scheduleSharedPreviewCleanup();
   }
 
   return getCachedGeneratorPreviews();

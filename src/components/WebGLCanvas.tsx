@@ -32,6 +32,7 @@ export interface WebGLCanvasProps {
   onFullscreenChange?: (isFullscreen: boolean) => void;
   paused?: boolean;
   fixedTimeSec?: number;
+  ephemeral?: boolean;
   label?: string;
   className?: string;
   children?: React.ReactNode;
@@ -57,6 +58,7 @@ export function WebGLCanvas({
   onFullscreenChange,
   paused = false,
   fixedTimeSec,
+  ephemeral = false,
   label = 'Lienzo WebGL de visuales',
   className = '',
   children,
@@ -66,6 +68,8 @@ export function WebGLCanvas({
   const compositorRef = useRef<WebGLCompositor | null>(null);
   const [glError, setGlError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canvasKey, setCanvasKey] = useState(0);
+  const startAtRef = useRef<number>(performance.now());
 
   const propsRef = useRef({
     sceneA,
@@ -103,25 +107,60 @@ export function WebGLCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    try {
-      compositorRef.current = new WebGLCompositor(canvas);
-      setGlError(null);
-    } catch (err) {
-      setGlError(err instanceof Error ? err.message : 'WebGL no disponible');
-      return;
-    }
+    let disposed = false;
+    let lostRecoveryTimer: number | null = null;
+
+    const initCompositor = () => {
+      try {
+        compositorRef.current?.dispose(false);
+        compositorRef.current = new WebGLCompositor(canvas);
+        setGlError(null);
+      } catch (err) {
+        compositorRef.current = null;
+        setGlError(err instanceof Error ? err.message : 'WebGL no disponible');
+      }
+    };
+
+    const handleContextLost = (ev: Event) => {
+      ev.preventDefault();
+      compositorRef.current?.dispose(false);
+      compositorRef.current = null;
+      // Fallback self-heal if browser doesn't fire webglcontextrestored quickly
+      if (lostRecoveryTimer !== null) window.clearTimeout(lostRecoveryTimer);
+      lostRecoveryTimer = window.setTimeout(() => {
+        if (!disposed && !compositorRef.current) {
+          setCanvasKey((k) => k + 1);
+        }
+      }, 450);
+    };
+
+    const handleContextRestored = () => {
+      if (lostRecoveryTimer !== null) {
+        window.clearTimeout(lostRecoveryTimer);
+        lostRecoveryTimer = null;
+      }
+      if (!disposed) {
+        initCompositor();
+      }
+    };
+
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
+    initCompositor();
 
     let rafId = 0;
     let frameCount = 0;
     let lastFpsAt = performance.now();
     let lastIdleRenderAt = 0;
-    const startAt = performance.now();
+    const startAt = startAtRef.current;
 
     const tick = (now: number) => {
       const p = propsRef.current;
       const compositor = compositorRef.current;
       if (compositor) {
-        if (!p.paused || now - lastIdleRenderAt >= 500) {
+        if (compositor.isContextLost()) {
+          handleContextLost(new Event('webglcontextlost'));
+        } else if (!p.paused || now - lastIdleRenderAt >= 500) {
           lastIdleRenderAt = now;
           const timeSec =
             p.fixedTimeSec !== undefined ? p.fixedTimeSec : (now - startAt) / 1000;
@@ -155,11 +194,40 @@ export function WebGLCanvas({
 
     rafId = window.requestAnimationFrame(tick);
     return () => {
+      disposed = true;
+      if (lostRecoveryTimer !== null) window.clearTimeout(lostRecoveryTimer);
       window.cancelAnimationFrame(rafId);
-      compositorRef.current?.dispose();
+      canvas.removeEventListener('webglcontextlost', handleContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
+      compositorRef.current?.dispose(ephemeral);
       compositorRef.current = null;
     };
-  }, [audioRef, handRef, midiRef]);
+  }, [audioRef, handRef, midiRef, canvasKey, ephemeral]);
+
+  // Immediately flush a fresh WebGL frame whenever sceneA/sceneB layers change
+  useEffect(() => {
+    const compositor = compositorRef.current;
+    if (!compositor || compositor.isContextLost()) return;
+    const p = propsRef.current;
+    const timeSec =
+      p.fixedTimeSec !== undefined ? p.fixedTimeSec : (performance.now() - startAtRef.current) / 1000;
+    compositor.render({
+      timeSec,
+      bpm: p.bpm,
+      audio: audioRef.current,
+      audioReactivity: p.audioReactivity,
+      hand: handRef.current,
+      midiCC: midiRef.current,
+      masterOpacity: p.masterOpacity,
+      blackout: p.blackout,
+      sceneA: p.sceneA,
+      sceneB: p.sceneB,
+      transitionProgress: p.transitionProgress,
+      transitionType: p.transitionType,
+      mediaResolver: p.mediaResolver,
+      onShaderError: p.onShaderError,
+    });
+  }, [sceneA, sceneB, audioRef, handRef, midiRef]);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -200,7 +268,7 @@ export function WebGLCanvas({
       window.removeEventListener('resize', resize);
       document.removeEventListener('fullscreenchange', handleFullscreen);
     };
-  }, [aspectRatio, resolutionScale]);
+  }, [aspectRatio, resolutionScale, canvasKey]);
 
   const dims = getAspectDimensions(aspectRatio);
 
@@ -235,6 +303,7 @@ export function WebGLCanvas({
         </div>
       ) : (
         <canvas
+          key={canvasKey}
           ref={canvasRef}
           aria-label={label}
           className="block h-full w-full"

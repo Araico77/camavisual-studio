@@ -787,6 +787,7 @@ export function AddLayerModal({
                     audioReactivity={0.5}
                     masterOpacity={1}
                     blackout={false}
+                    ephemeral
                     audioRef={previewAudioRef}
                     handRef={previewHandRef}
                     midiRef={previewMidiRef}

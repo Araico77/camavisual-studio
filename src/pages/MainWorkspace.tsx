@@ -1242,26 +1242,54 @@ export function MainWorkspace() {
     if (liveSceneId === sceneId) setLiveSceneId(remaining[0]!.id);
   };
 
-  // Layer mutations
+  // Layer mutations (always resolves valid active scene ID safely from latest state)
   const mutateEditingLayers = useCallback(
     (fn: (layers: Layer[]) => Layer[]) => {
-      commitShow((prev) => ({
-        ...prev,
-        scenes: prev.scenes.map((s) =>
-          s.id === editingScene.id ? { ...s, layers: fn(s.layers) } : s,
-        ),
-      }));
+      commitShow((prev) => {
+        const targetId = prev.scenes.some((s) => s.id === editingSceneIdRef.current)
+          ? editingSceneIdRef.current
+          : prev.scenes[0]?.id;
+        return {
+          ...prev,
+          scenes: prev.scenes.map((s) =>
+            s.id === targetId ? { ...s, layers: fn(s.layers) } : s,
+          ),
+        };
+      });
     },
-    [commitShow, editingScene.id],
+    [commitShow],
   );
 
-  const handleAddLayer = (generator: GeneratorId, apariencia?: LayerApariencia) => {
-    const layer = createLayer(generator, apariencia ? { apariencia } : undefined);
-    mutateEditingLayers((layers) => [layer, ...layers]);
-    setSelectedLayerId(layer.id);
-    setSelectedLayerIds([layer.id]);
-    announce(`Capa añadida: ${layer.name}`);
-  };
+  const handleAddLayer = useCallback(
+    (generator: GeneratorId, apariencia?: LayerApariencia) => {
+      const layer = createLayer(generator, apariencia ? { apariencia } : undefined);
+      commitShow((prev) => {
+        const editId = prev.scenes.some((s) => s.id === editingSceneIdRef.current)
+          ? editingSceneIdRef.current
+          : prev.scenes[0]?.id;
+        const liveId = prev.scenes.some((s) => s.id === liveSceneIdRef.current)
+          ? liveSceneIdRef.current
+          : prev.scenes[0]?.id;
+        // Apply immediately to Preview (editingScene) AND also to Stage (liveScene)
+        // so visual layers never require a refresh or manual sync to appear on Stage
+        const targetIds = new Set<string>();
+        if (editId) targetIds.add(editId);
+        if (liveId && (layoutRef.current.viewerMode === 'stage' || autoLive || editId === liveId)) {
+          targetIds.add(liveId);
+        }
+        return {
+          ...prev,
+          scenes: prev.scenes.map((s) =>
+            targetIds.has(s.id) ? { ...s, layers: [layer, ...s.layers] } : s,
+          ),
+        };
+      });
+      setSelectedLayerId(layer.id);
+      setSelectedLayerIds([layer.id]);
+      announce(`Capa añadida: ${layer.name}`);
+    },
+    [commitShow, autoLive, announce],
+  );
 
   /**
    * Inserts an uploaded or dropped file layer into BOTH Left (PREVIEW) and Right (STAGE OUTPUT)

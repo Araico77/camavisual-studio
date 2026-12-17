@@ -817,8 +817,12 @@ export class WebGLCompositor {
     this.blendTargets(src, src, dst, 0, 1, width, height);
   }
 
+  public isContextLost(): boolean {
+    return this.disposed || this.gl.isContextLost();
+  }
+
   public render(opts: CompositorRenderOptions): void {
-    if (this.disposed) return;
+    if (this.disposed || this.gl.isContextLost()) return;
     const width = Math.max(64, this.canvas.width);
     const height = Math.max(64, this.canvas.height);
     this.ensureFbos(width, height);
@@ -925,6 +929,9 @@ export class WebGLCompositor {
   }
 
   private getOrCompilePackProgram(pack: ShaderPackItem): WebGLProgram | null {
+    if (this.gl.isContextLost()) {
+      return null;
+    }
     if (this.packPrograms.has(pack.id)) {
       return this.packPrograms.get(pack.id) ?? null;
     }
@@ -934,8 +941,11 @@ export class WebGLCompositor {
       this.packPrograms.set(pack.id, prog);
       return prog;
     } catch (err) {
-      console.error(`[Wow! Studio] Error compilando shader pack "${pack.id}":`, err);
-      this.packPrograms.set(pack.id, null);
+      // Never permanently poison the cache if the WebGL context was lost mid-compile
+      if (!this.gl.isContextLost()) {
+        console.error(`[Wow! Studio] Error compilando shader pack "${pack.id}":`, err);
+        this.packPrograms.set(pack.id, null);
+      }
       return null;
     }
   }
@@ -967,40 +977,49 @@ export class WebGLCompositor {
     return rec;
   }
 
-  public dispose(): void {
+  public dispose(releaseContext = false): void {
     if (this.disposed) return;
     this.disposed = true;
     const gl = this.gl;
-    this.deleteFbo(this.fboLayer);
-    this.deleteFbo(this.fboFxPing);
-    this.deleteFbo(this.fboFxPong);
-    this.deleteFbo(this.fboSceneA);
-    this.deleteFbo(this.fboSceneB);
-    this.deleteFbo(this.fboTemp);
-    for (const fb of this.feedbackFBOs.values()) this.deleteFbo(fb);
-    this.feedbackFBOs.clear();
-    for (const entry of this.customPrograms.values()) {
-      if (entry.program) gl.deleteProgram(entry.program);
+    if (!gl.isContextLost()) {
+      this.deleteFbo(this.fboLayer);
+      this.deleteFbo(this.fboFxPing);
+      this.deleteFbo(this.fboFxPong);
+      this.deleteFbo(this.fboSceneA);
+      this.deleteFbo(this.fboSceneB);
+      this.deleteFbo(this.fboTemp);
+      for (const fb of this.feedbackFBOs.values()) this.deleteFbo(fb);
+      this.feedbackFBOs.clear();
+      for (const entry of this.customPrograms.values()) {
+        if (entry.program) gl.deleteProgram(entry.program);
+      }
+      this.customPrograms.clear();
+      for (const prog of this.packPrograms.values()) {
+        if (prog) gl.deleteProgram(prog);
+      }
+      this.packPrograms.clear();
+      for (const logo of this.packLogoTextures.values()) {
+        gl.deleteTexture(logo.tex);
+      }
+      this.packLogoTextures.clear();
+      gl.deleteTexture(this.audioTex);
+      gl.deleteTexture(this.mediaTex);
+      gl.deleteBuffer(this.quadBuffer);
+      gl.deleteBuffer(this.flagMeshBuffer);
+      gl.deleteProgram(this.bgProgram);
+      gl.deleteProgram(this.genProgram);
+      gl.deleteProgram(this.fxProgram);
+      gl.deleteProgram(this.fxExtProgram);
+      gl.deleteProgram(this.flagProgram);
+      gl.deleteProgram(this.blendProgram);
+      gl.deleteProgram(this.transitionProgram);
+      if (releaseContext) {
+        try {
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+        } catch {
+          // Ignore unsupported lose_context
+        }
+      }
     }
-    this.customPrograms.clear();
-    for (const prog of this.packPrograms.values()) {
-      if (prog) gl.deleteProgram(prog);
-    }
-    this.packPrograms.clear();
-    for (const logo of this.packLogoTextures.values()) {
-      gl.deleteTexture(logo.tex);
-    }
-    this.packLogoTextures.clear();
-    gl.deleteTexture(this.audioTex);
-    gl.deleteTexture(this.mediaTex);
-    gl.deleteBuffer(this.quadBuffer);
-    gl.deleteBuffer(this.flagMeshBuffer);
-    gl.deleteProgram(this.bgProgram);
-    gl.deleteProgram(this.genProgram);
-    gl.deleteProgram(this.fxProgram);
-    gl.deleteProgram(this.fxExtProgram);
-    gl.deleteProgram(this.flagProgram);
-    gl.deleteProgram(this.blendProgram);
-    gl.deleteProgram(this.transitionProgram);
   }
 }
