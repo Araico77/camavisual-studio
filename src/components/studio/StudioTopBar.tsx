@@ -129,9 +129,9 @@ export function StudioTopBar({
     connectionSummary.midiCount;
 
   return (
-    <header className="relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/12 bg-[#0D0D0F] px-2.5 py-1.5">
+    <header className="relative z-40 flex shrink-0 flex-wrap xl:flex-nowrap items-center justify-between gap-1.5 border-b border-white/12 bg-[#0D0D0F] px-2.5 py-1.5">
       {/* Left: Identity + Project/Setlist + Save + Undo/Redo */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 min-w-0">
         <div className="flex items-center gap-2 border-r border-white/12 pr-2">
           <img
             src={assetUrl('icons/icon-master.svg')}
@@ -448,17 +448,17 @@ export function StudioTopBar({
         type="button"
         onClick={onOpenCommandPalette}
         title="Abrir buscador global y paleta de comandos (Ctrl+K)"
-        className="hidden lg:inline-flex items-center gap-2 rounded-[4px] border border-white/12 bg-[#070707] px-3 py-1 text-xs text-[#A9A5A0] hover:border-[#FF2A1A]/60 hover:text-[#F4F1EC] transition-colors"
+        className="hidden lg:inline-flex shrink items-center gap-1.5 rounded-[4px] border border-white/12 bg-[#070707] px-2.5 py-1 text-xs text-[#A9A5A0] hover:border-[#FF2A1A]/60 hover:text-[#F4F1EC] transition-colors min-w-0"
       >
-        <Command className="h-3.5 w-3.5 text-[#FF2A1A]" aria-hidden="true" />
-        <span>Buscar capas, efectos, acciones o paneles...</span>
-        <kbd className="rounded-[2px] border border-white/15 bg-[#151517] px-1.5 py-0.5 text-[10px] ds-tabular text-[#F4F1EC]">
+        <Command className="h-3.5 w-3.5 shrink-0 text-[#FF2A1A]" aria-hidden="true" />
+        <span className="truncate max-w-[140px] 2xl:max-w-[220px]">Buscar comandos...</span>
+        <kbd className="shrink-0 rounded-[2px] border border-white/15 bg-[#151517] px-1.5 py-0.5 text-[10px] ds-tabular text-[#F4F1EC]">
           Ctrl+K
         </kbd>
       </button>
 
       {/* Right: Preview / Directo / Stage / Export / Connection / Blackout / Settings / Help */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap xl:flex-nowrap shrink-0 items-center gap-1">
         <button
           type="button"
           onClick={onOpenCommandPalette}
@@ -476,8 +476,8 @@ export function StudioTopBar({
           className="ds-btn-secondary inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11px] font-bold uppercase tracking-[0.05em]"
         >
           <Eye className="h-3.5 w-3.5 text-[#FF2A1A]" aria-hidden="true" />
-          <span className="hidden xl:inline">Previsualizar → Directo</span>
-          <span className="xl:hidden">Directo</span>
+          <span className="hidden 2xl:inline">Previsualizar → Directo</span>
+          <span className="2xl:hidden">Directo</span>
         </button>
 
         <button
