@@ -27,6 +27,7 @@ import type {
   TransitionType,
 } from '../../types/visuals';
 import type { DockPanelId, UserPreferences, ViewerMode } from '../../types/layout';
+import type { GlobalAudioReactivityConfig } from '../../types/audioReactivity';
 import { ASPECT_RATIOS } from '../../data/catalogs';
 import { WebGLCanvas } from '../WebGLCanvas';
 import { TransformOverlay } from '../TransformOverlay';
@@ -63,6 +64,7 @@ interface CentralViewerProps {
   onPointerCoords: (coords: { x: number; y: number } | null) => void;
   onContextMenuRequest: (ev: React.MouseEvent, targetLayerId: string | null) => void;
   audioRef: React.MutableRefObject<AudioMetrics>;
+  globalAudioConfig?: GlobalAudioReactivityConfig;
   handRef: React.MutableRefObject<HandMetrics>;
   midiRef: React.MutableRefObject<Record<number, number>>;
   mediaResolver: (layer: Layer) => TexImageSource | null;
@@ -103,6 +105,7 @@ export function CentralViewer({
   onPointerCoords,
   onContextMenuRequest,
   audioRef,
+  globalAudioConfig,
   handRef,
   midiRef,
   mediaResolver,
@@ -495,6 +498,7 @@ export function CentralViewer({
                 masterOpacity={1}
                 blackout={false}
                 audioRef={audioRef}
+                globalAudioConfig={globalAudioConfig}
                 handRef={handRef}
                 midiRef={midiRef}
                 mediaResolver={mediaResolver}
@@ -582,6 +586,7 @@ export function CentralViewer({
                 masterOpacity={masterOpacity}
                 blackout={blackout}
                 audioRef={audioRef}
+                globalAudioConfig={globalAudioConfig}
                 handRef={handRef}
                 midiRef={midiRef}
                 mediaResolver={mediaResolver}

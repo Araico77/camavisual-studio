@@ -47,6 +47,7 @@ export type InspectorTabId =
   | 'transformar'
   | 'apariencia'
   | 'efectos'
+  | 'audio'
   | 'animacion'
   | '3d'
   | 'mezcla'

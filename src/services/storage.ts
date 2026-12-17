@@ -14,6 +14,14 @@ import type {
   UserPreferences,
   WorkspaceLayout,
 } from '../types/layout';
+import type {
+  AudioReactivityPreset,
+  GlobalAudioReactivityConfig,
+} from '../types/audioReactivity';
+import {
+  DEFAULT_GLOBAL_AUDIO_CONFIG,
+  createDefaultLayerAudioReactivity,
+} from '../data/audioReactivityPresets';
 import {
   DEFAULT_USER_PREFERENCES,
   WORKSPACE_PRESETS,
@@ -39,6 +47,8 @@ export const STORAGE_KEYS = {
   CUSTOM_WORKSPACES: 'wow_studio_custom_workspaces_v1',
   USER_PREFS: 'wow_studio_user_prefs_v1',
   LAST_SELECTION: 'wow_studio_last_selection_v1',
+  AUDIO_REACTIVITY_GLOBAL: 'wow_studio_audio_reactivity_global_v1',
+  AUDIO_REACTIVITY_PRESETS: 'wow_studio_audio_reactivity_presets_v1',
 } as const;
 
 const DB_NAME = 'camavisual_library_v1';
@@ -62,6 +72,15 @@ export function migrateShow(raw: Show): Show {
             meta?.category ?? 'Geometría y Líneas',
             meta?.label ?? layer.name,
           ),
+          audioReactivity:
+            layer.audioReactivity && typeof layer.audioReactivity === 'object'
+              ? {
+                  enabled: Boolean(layer.audioReactivity.enabled),
+                  reactions: Array.isArray(layer.audioReactivity.reactions)
+                    ? layer.audioReactivity.reactions.slice(0, 4)
+                    : [],
+                }
+              : createDefaultLayerAudioReactivity(),
           transform: {
             x: layer.transform?.x ?? 0,
             y: layer.transform?.y ?? 0,
@@ -580,6 +599,54 @@ export function loadLastSelection(): PersistedSelection {
 export function saveLastSelection(sel: PersistedSelection): void {
   try {
     localStorage.setItem(STORAGE_KEYS.LAST_SELECTION, JSON.stringify(sel));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadGlobalAudioConfig(): GlobalAudioReactivityConfig {
+  try {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const raw = localStorage.getItem(STORAGE_KEYS.AUDIO_REACTIVITY_GLOBAL);
+    if (!raw) {
+      return { ...DEFAULT_GLOBAL_AUDIO_CONFIG, reducedMotion: prefersReduced };
+    }
+    const parsed = JSON.parse(raw) as Partial<GlobalAudioReactivityConfig>;
+    return {
+      ...DEFAULT_GLOBAL_AUDIO_CONFIG,
+      ...parsed,
+      fftSize: parsed.fftSize === 4096 ? 4096 : 2048,
+    };
+  } catch {
+    return { ...DEFAULT_GLOBAL_AUDIO_CONFIG };
+  }
+}
+
+export function saveGlobalAudioConfig(cfg: GlobalAudioReactivityConfig): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.AUDIO_REACTIVITY_GLOBAL, JSON.stringify(cfg));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadCustomAudioPresets(): AudioReactivityPreset[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.AUDIO_REACTIVITY_PRESETS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AudioReactivityPreset[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomAudioPresets(presets: AudioReactivityPreset[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.AUDIO_REACTIVITY_PRESETS, JSON.stringify(presets));
   } catch {
     // Ignore
   }

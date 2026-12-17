@@ -8,6 +8,7 @@ import type {
   Scene,
   TransitionType,
 } from '../types/visuals';
+import type { GlobalAudioReactivityConfig } from '../types/audioReactivity';
 import { WebGLCompositor } from '../engine/webglCompositor';
 import { getAspectDimensions } from '../utils/formatters';
 import { assetUrl } from '../utils/assetUrl';
@@ -24,6 +25,7 @@ export interface WebGLCanvasProps {
   masterOpacity: number;
   blackout: boolean;
   audioRef: React.MutableRefObject<AudioMetrics>;
+  globalAudioConfig?: GlobalAudioReactivityConfig;
   handRef: React.MutableRefObject<HandMetrics>;
   midiRef: React.MutableRefObject<Record<number, number>>;
   mediaResolver?: (layer: Layer) => TexImageSource | null;
@@ -50,6 +52,7 @@ export function WebGLCanvas({
   masterOpacity,
   blackout,
   audioRef,
+  globalAudioConfig,
   handRef,
   midiRef,
   mediaResolver,
@@ -80,6 +83,7 @@ export function WebGLCanvas({
     audioReactivity,
     masterOpacity,
     blackout,
+    globalAudioConfig,
     mediaResolver,
     onShaderError,
     onFps,
@@ -96,6 +100,7 @@ export function WebGLCanvas({
     audioReactivity,
     masterOpacity,
     blackout,
+    globalAudioConfig,
     mediaResolver,
     onShaderError,
     onFps,
@@ -169,6 +174,7 @@ export function WebGLCanvas({
             bpm: p.bpm,
             audio: audioRef.current,
             audioReactivity: p.audioReactivity,
+            globalAudioConfig: p.globalAudioConfig,
             hand: handRef.current,
             midiCC: midiRef.current,
             masterOpacity: p.masterOpacity,
@@ -216,6 +222,7 @@ export function WebGLCanvas({
       bpm: p.bpm,
       audio: audioRef.current,
       audioReactivity: p.audioReactivity,
+      globalAudioConfig: p.globalAudioConfig,
       hand: handRef.current,
       midiCC: midiRef.current,
       masterOpacity: p.masterOpacity,

@@ -1,12 +1,9 @@
-import { useRef } from 'react';
 import {
   Clock,
   Film,
   Flag,
   History,
   Layers,
-  Mic,
-  Music,
   Pause,
   Play,
   Redo2,
@@ -30,10 +27,15 @@ import type {
   StudioState,
 } from '../../types/visuals';
 import type { HistoryEntry } from '../../types/layout';
+import type {
+  AudioInputDeviceInfo,
+  GlobalAudioReactivityConfig,
+} from '../../types/audioReactivity';
 import { EFFECTS_MAP } from '../../data/effectsCatalog';
 import { formatTimecode } from '../../utils/formatters';
 import { LayerStack } from '../LayerStack';
 import { StudioWorkspace } from '../StudioWorkspace';
+import { GlobalAudioPanel } from '../audio/GlobalAudioPanel';
 
 interface BottomDockPanelProps {
   activeTab: 'capas' | 'timeline' | 'audio' | 'colaFx' | 'historial';
@@ -69,8 +71,19 @@ interface BottomDockPanelProps {
   onDistributeSelected: (axis: 'x' | 'y') => void;
   // Audio & Mixer
   audioSource: AudioMetrics['source'];
+  audioBlocked: boolean;
+  audioError: string | null;
+  audioDevices: AudioInputDeviceInfo[];
+  globalAudioConfig: GlobalAudioReactivityConfig;
+  onUpdateGlobalAudioConfig: (patch: Partial<GlobalAudioReactivityConfig>) => void;
+  onRefreshAudioDevices: () => void;
+  onResumeAudio: () => void;
+  onResetAudioAnalysis: () => void;
+  onTriggerManualEnvelope: () => void;
   onToggleDemoBeat: () => void;
-  onToggleMic: () => void;
+  onToggleMic: (deviceId?: string, asLineIn?: boolean) => void;
+  onToggleSystemAudio: () => void;
+  onConnectVideoAudio: () => void;
   onUploadAudio: (file: File) => void;
   bpm: number;
   onBpmChange: (bpm: number) => void;
@@ -125,7 +138,7 @@ interface BottomDockPanelProps {
 
 export function BottomDockPanel(props: BottomDockPanelProps) {
   const { activeTab, onTabChange } = props;
-  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const activeReactiveLayerCount = props.layers.filter((l) => l.audioReactivity?.enabled).length;
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-[#0D0D0F] min-h-0">
@@ -321,180 +334,38 @@ export function BottomDockPanel(props: BottomDockPanelProps) {
         )}
 
         {activeTab === 'audio' && (
-          <div className="cv-scroll flex-1 overflow-y-auto p-3">
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-              {/* Fuentes de Audio */}
-              <div className="rounded-[4px] border border-white/12 bg-[#151517] p-3 space-y-2">
-                <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#FF2A1A]">
-                  PISTA DE AUDIO Y FUENTES
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    aria-pressed={props.audioSource === 'demo'}
-                    onClick={props.onToggleDemoBeat}
-                    className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1.5 text-xs font-bold ${
-                      props.audioSource === 'demo'
-                        ? 'border-[#50C878] bg-[#50C878]/20 text-white'
-                        : 'border-white/12 bg-[#0D0D0F] text-[#F4F1EC] hover:border-[#FF2A1A]'
-                    }`}
-                  >
-                    <Play className="h-3 w-3 text-[#FF2A1A]" /> Demo Beat
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={props.audioSource === 'mic'}
-                    onClick={props.onToggleMic}
-                    className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1.5 text-xs font-bold ${
-                      props.audioSource === 'mic'
-                        ? 'border-[#50C878] bg-[#50C878]/20 text-white'
-                        : 'border-white/12 bg-[#0D0D0F] text-[#F4F1EC] hover:border-[#FF2A1A]'
-                    }`}
-                  >
-                    <Mic className="h-3 w-3" /> Micrófono
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => audioInputRef.current?.click()}
-                    className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1.5 text-xs font-bold ${
-                      props.audioSource === 'file'
-                        ? 'border-[#50C878] bg-[#50C878]/20 text-white'
-                        : 'border-white/12 bg-[#0D0D0F] text-[#F4F1EC] hover:border-[#FF2A1A]'
-                    }`}
-                  >
-                    <Music className="h-3 w-3" /> Archivo MP3/WAV
-                  </button>
-                  <input
-                    ref={audioInputRef}
-                    type="file"
-                    accept="audio/*,.mp3,.wav"
-                    className="hidden"
-                    onChange={(ev) => {
-                      const f = ev.target.files?.[0];
-                      if (f) props.onUploadAudio(f);
-                      ev.target.value = '';
-                    }}
-                  />
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <span className="text-[10px] font-bold uppercase text-[#A9A5A0]">BPM</span>
-                  <input
-                    type="number"
-                    min={40}
-                    max={240}
-                    value={props.bpm}
-                    onChange={(ev) =>
-                      props.onBpmChange(Math.max(40, Math.min(240, Number(ev.target.value) || 124)))
-                    }
-                    className="w-16 rounded-[3px] border border-white/12 bg-[#070707] px-2 py-1 text-center ds-tabular text-xs text-[#F4F1EC]"
-                  />
-                  <button
-                    type="button"
-                    onClick={props.onTapTempo}
-                    className="ds-btn-secondary rounded-[3px] px-2.5 py-1 text-[11px] font-bold uppercase"
-                  >
-                    TAP TEMPO
-                  </button>
-                </div>
-              </div>
-
-              {/* Reactividad y Suavizado */}
-              <div className="rounded-[4px] border border-white/12 bg-[#151517] p-3 space-y-2.5">
-                <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#A9A5A0]">
-                  ANÁLISIS REACTIVO
-                </div>
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#A9A5A0]">Reactividad</span>
-                    <span className="ds-tabular text-[#F4F1EC]">
-                      {Math.round(props.audioReactivity * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={props.audioReactivity}
-                    onChange={(ev) => props.onAudioReactivityChange(Number(ev.target.value))}
-                    className="cv-slider w-full"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#A9A5A0]">Suavizado (Smooth)</span>
-                    <span className="ds-tabular text-[#F4F1EC]">
-                      {Math.round(props.audioSmooth * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={0.95}
-                    step={0.01}
-                    value={props.audioSmooth}
-                    onChange={(ev) => props.onAudioSmoothChange(Number(ev.target.value))}
-                    className="cv-slider w-full"
-                  />
-                </label>
-              </div>
-
-              {/* Mezclador Master y Crossfade */}
-              <div className="rounded-[4px] border border-white/12 bg-[#151517] p-3 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#A9A5A0]">
-                    MEZCLADOR MASTER
-                  </span>
-                  <button
-                    type="button"
-                    aria-pressed={props.blackout}
-                    onClick={props.onToggleBlackout}
-                    className={`rounded-[3px] border px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
-                      props.blackout
-                        ? 'border-[#FF2A1A] bg-[#A80D12] text-white'
-                        : 'border-white/15 bg-[#0D0D0F] text-[#F4F1EC] hover:border-[#FF2A1A]'
-                    }`}
-                  >
-                    BLACKOUT (B)
-                  </button>
-                </div>
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#A9A5A0]">Opacidad Master</span>
-                    <span className="ds-tabular text-[#F4F1EC]">
-                      {Math.round(props.masterOpacity * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={props.masterOpacity}
-                    onChange={(ev) => props.onMasterOpacityChange(Number(ev.target.value))}
-                    className="cv-slider w-full"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#A9A5A0]">Crossfade Global</span>
-                    <span className="ds-tabular text-[#F4F1EC]">
-                      {props.globalTransitionSec.toFixed(1)}s
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={6}
-                    step={0.1}
-                    value={props.globalTransitionSec}
-                    onChange={(ev) => props.onGlobalTransitionSecChange(Number(ev.target.value))}
-                    className="cv-slider w-full"
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
+          <GlobalAudioPanel
+            audioRef={props.audioRef}
+            audioSource={props.audioSource}
+            audioBlocked={props.audioBlocked}
+            audioError={props.audioError}
+            audioDevices={props.audioDevices}
+            globalConfig={props.globalAudioConfig}
+            onUpdateGlobalConfig={props.onUpdateGlobalAudioConfig}
+            onRefreshDevices={props.onRefreshAudioDevices}
+            onResumeAudio={props.onResumeAudio}
+            onResetAnalysis={props.onResetAudioAnalysis}
+            onTriggerManualEnvelope={props.onTriggerManualEnvelope}
+            onToggleDemoBeat={props.onToggleDemoBeat}
+            onToggleMic={props.onToggleMic}
+            onToggleSystemAudio={props.onToggleSystemAudio}
+            onConnectVideoAudio={props.onConnectVideoAudio}
+            onUploadAudio={props.onUploadAudio}
+            bpm={props.bpm}
+            onBpmChange={props.onBpmChange}
+            onTapTempo={props.onTapTempo}
+            audioReactivity={props.audioReactivity}
+            onAudioReactivityChange={props.onAudioReactivityChange}
+            audioSmooth={props.audioSmooth}
+            onAudioSmoothChange={props.onAudioSmoothChange}
+            masterOpacity={props.masterOpacity}
+            onMasterOpacityChange={props.onMasterOpacityChange}
+            blackout={props.blackout}
+            onToggleBlackout={props.onToggleBlackout}
+            globalTransitionSec={props.globalTransitionSec}
+            onGlobalTransitionSecChange={props.onGlobalTransitionSecChange}
+            activeReactiveLayerCount={activeReactiveLayerCount}
+          />
         )}
 
         {activeTab === 'colaFx' && (

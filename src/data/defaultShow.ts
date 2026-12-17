@@ -13,6 +13,7 @@ import type {
 import { DEFAULT_CUSTOM_GLSL, GENERATOR_MAP, GENERATORS, LAYER_PALETTE_PRESETS, POST_FX_LIST, POST_FX_MAP, SCENE_TRANSITIONS, SONG_MASTER_PALETTES, createDefaultFlagConfig } from './catalogs';
 import { SHADER_PACK_MAP } from './shaderPacks';
 import { createDefaultAparienciaForGenerator } from '../utils/apariencia';
+import { createDefaultLayerAudioReactivity } from './audioReactivityPresets';
 import { createDefaultPolygonConfig } from '../engine/polygonRenderer';
 import { createDefaultObject3DConfig } from '../engine/mesh3dRenderer';
 
@@ -95,6 +96,7 @@ export function createLayer(
       meta?.category ?? pack?.category ?? 'Geometría y Líneas',
       meta?.label ?? pack?.label ?? generator,
     ),
+    audioReactivity: createDefaultLayerAudioReactivity(),
     ...(generator === 'custom' ? { customGlsl: DEFAULT_CUSTOM_GLSL } : {}),
     ...overrides,
   };

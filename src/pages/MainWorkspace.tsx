@@ -37,6 +37,11 @@ import type {
   WorkspaceLayout,
   WorkspacePresetId,
 } from '../types/layout';
+import type {
+  AudioInputDeviceInfo,
+  AudioReactivityPreset,
+  GlobalAudioReactivityConfig,
+} from '../types/audioReactivity';
 import { GENERATOR_MAP } from '../data/catalogs';
 import { normalizeApariencia } from '../utils/apariencia';
 import {
@@ -59,11 +64,13 @@ import {
   deleteSong,
   loadActiveSongId,
   loadAllSongs,
+  loadCustomAudioPresets,
   loadCustomWorkspaces,
   loadExternalCameras,
   loadFavoriteFx,
   loadFavoriteLayers,
   loadFxPresets,
+  loadGlobalAudioConfig,
   loadLastSelection,
   loadMediaBlobsForSong,
   loadShowFromLocal,
@@ -73,11 +80,13 @@ import {
   loadWorkspaceMode,
   requestPersistentStorage,
   saveActiveSongId,
+  saveCustomAudioPresets,
   saveCustomWorkspaces,
   saveExternalCameras,
   saveFavoriteFx,
   saveFavoriteLayers,
   saveFxPresets,
+  saveGlobalAudioConfig,
   saveLastSelection,
   saveMediaBlob,
   saveShowToLocal,
@@ -272,6 +281,15 @@ export function MainWorkspace() {
 
   // Hardware & Realtime states
   const [audioSource, setAudioSource] = useState<AudioMetrics['source']>('none');
+  const [globalAudioConfig, setGlobalAudioConfig] = useState<GlobalAudioReactivityConfig>(() =>
+    loadGlobalAudioConfig(),
+  );
+  const [customAudioPresets, setCustomAudioPresets] = useState<AudioReactivityPreset[]>(() =>
+    loadCustomAudioPresets(),
+  );
+  const [audioDevices, setAudioDevices] = useState<AudioInputDeviceInfo[]>([]);
+  const [audioBlocked, setAudioBlocked] = useState<boolean>(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [vuLevel, setVuLevel] = useState<number>(0);
   const [webcamActive, setWebcamActive] = useState<boolean>(false);
   const [screenActive, setScreenActive] = useState<boolean>(false);
@@ -1492,17 +1510,86 @@ export function MainWorkspace() {
   };
 
   // Sources handlers
+  const updateGlobalAudioConfig = useCallback((patch: Partial<GlobalAudioReactivityConfig>) => {
+    setGlobalAudioConfig((prev) => {
+      const next = { ...prev, ...patch };
+      saveGlobalAudioConfig(next);
+      audioEngineRef.current?.setGlobalConfig(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    audioEngineRef.current?.setGlobalConfig(globalAudioConfig);
+  }, [globalAudioConfig]);
+
+  const handleRefreshAudioDevices = useCallback(async () => {
+    const list = (await audioEngineRef.current?.enumerateAudioInputs()) ?? [];
+    setAudioDevices(list);
+  }, []);
+
+  const handleResumeAudio = useCallback(async () => {
+    const ok = await audioEngineRef.current?.resumeAudioContext();
+    setAudioBlocked(!ok);
+    if (ok) {
+      setAudioError(null);
+      announce('Audio del navegador reactivado');
+    }
+  }, [announce]);
+
   const handleToggleDemoBeat = () => {
     const active = audioEngineRef.current?.toggleDemoBeat(show.lfoBpm) ?? false;
     setAudioSource(active ? 'demo' : 'none');
+    setAudioError(null);
+    setAudioBlocked(audioEngineRef.current?.isContextBlocked() ?? false);
   };
 
-  const handleToggleMic = async () => {
+  const handleToggleMic = async (deviceId?: string, asLineIn = false) => {
     try {
-      const active = (await audioEngineRef.current?.toggleMicrophone()) ?? false;
-      setAudioSource(active ? 'mic' : 'none');
+      const active =
+        (await audioEngineRef.current?.toggleMicrophone(deviceId, asLineIn)) ?? false;
+      setAudioSource(active ? (asLineIn ? 'line' : 'mic') : 'none');
+      setAudioError(null);
+      setAudioBlocked(audioEngineRef.current?.isContextBlocked() ?? false);
+      if (active) void handleRefreshAudioDevices();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'No se pudo acceder al micrófono.');
+      const msg = err instanceof Error ? err.message : 'No se pudo acceder al micrófono.';
+      setAudioError(msg);
+      announce(msg);
+    }
+  };
+
+  const handleToggleSystemAudio = async () => {
+    try {
+      const active = (await audioEngineRef.current?.toggleSystemAudio()) ?? false;
+      setAudioSource(active ? 'system' : 'none');
+      setAudioError(null);
+      setAudioBlocked(audioEngineRef.current?.isContextBlocked() ?? false);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'No se pudo capturar el audio del sistema.';
+      setAudioError(msg);
+      announce(msg);
+    }
+  };
+
+  const handleConnectVideoAudio = () => {
+    const videoEl =
+      document.querySelector<HTMLVideoElement>('#cv-live-media-sink video') ??
+      document.querySelector<HTMLVideoElement>('video');
+    if (!videoEl) {
+      const msg = 'No hay ningún vídeo reproduciéndose en escena para analizar su audio.';
+      setAudioError(msg);
+      announce(msg);
+      return;
+    }
+    const ok = audioEngineRef.current?.connectVideoElement(videoEl) ?? false;
+    if (ok) {
+      setAudioSource('video');
+      setAudioError(null);
+      announce('Audio de vídeo conectado al analizador FFT');
+    } else {
+      setAudioError(audioEngineRef.current?.getLastError() ?? 'No se pudo enlazar el vídeo.');
     }
   };
 
@@ -1510,8 +1597,12 @@ export function MainWorkspace() {
     try {
       await audioEngineRef.current?.playAudioFile(file);
       setAudioSource('file');
+      setAudioError(null);
+      setAudioBlocked(audioEngineRef.current?.isContextBlocked() ?? false);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Error decodificando audio.');
+      const msg = err instanceof Error ? err.message : 'Error decodificando audio.';
+      setAudioError(msg);
+      announce(msg);
     }
   };
 
@@ -2645,6 +2736,53 @@ export function MainWorkspace() {
           }
           onQuickAddGenerator={handleAddGeneratorTracked}
           onOpenAddLayer={() => setAddLayerOpen(true)}
+          audioRef={audioMetricsRef}
+          bpm={show.lfoBpm}
+          audioMasterEnabled={globalAudioConfig.masterEnabled}
+          customAudioPresets={customAudioPresets}
+          onSaveAudioPreset={(preset) => {
+            setCustomAudioPresets((prev) => {
+              const next = [preset, ...prev];
+              saveCustomAudioPresets(next);
+              return next;
+            });
+            announce(`Preset de audio guardado: ${preset.name}`);
+          }}
+          onRenameAudioPreset={(id, name) => {
+            setCustomAudioPresets((prev) => {
+              const next = prev.map((p) => (p.id === id ? { ...p, name } : p));
+              saveCustomAudioPresets(next);
+              return next;
+            });
+          }}
+          onDuplicateAudioPreset={(preset) => {
+            const copy: AudioReactivityPreset = {
+              ...structuredClone(preset),
+              id: createId('arp'),
+              name: `${preset.name} (Copia)`,
+              builtin: false,
+            };
+            setCustomAudioPresets((prev) => {
+              const next = [copy, ...prev];
+              saveCustomAudioPresets(next);
+              return next;
+            });
+          }}
+          onDeleteAudioPreset={(id) => {
+            setCustomAudioPresets((prev) => {
+              const next = prev.filter((p) => p.id !== id);
+              saveCustomAudioPresets(next);
+              return next;
+            });
+          }}
+          onImportAudioPresets={(imported) => {
+            setCustomAudioPresets((prev) => {
+              const next = [...imported, ...prev];
+              saveCustomAudioPresets(next);
+              return next;
+            });
+            announce(`${imported.length} preset(s) de audio importados`);
+          }}
         />
       );
     }
@@ -2978,8 +3116,23 @@ export function MainWorkspace() {
           announce(`Capas distribuidas en eje ${axis.toUpperCase()}`);
         }}
         audioSource={audioSource}
+        audioBlocked={audioBlocked}
+        audioError={audioError}
+        audioDevices={audioDevices}
+        globalAudioConfig={globalAudioConfig}
+        onUpdateGlobalAudioConfig={updateGlobalAudioConfig}
+        onRefreshAudioDevices={() => void handleRefreshAudioDevices()}
+        onResumeAudio={() => void handleResumeAudio()}
+        onResetAudioAnalysis={() => {
+          audioEngineRef.current?.resetAnalysis();
+          setAudioError(null);
+          announce('Análisis de audio reiniciado');
+        }}
+        onTriggerManualEnvelope={() => audioEngineRef.current?.triggerManualEnvelope(1)}
         onToggleDemoBeat={handleToggleDemoBeat}
-        onToggleMic={() => void handleToggleMic()}
+        onToggleMic={(deviceId, asLineIn) => void handleToggleMic(deviceId, asLineIn)}
+        onToggleSystemAudio={() => void handleToggleSystemAudio()}
+        onConnectVideoAudio={handleConnectVideoAudio}
         onUploadAudio={(file) => void handleUploadLiveAudio(file)}
         bpm={show.lfoBpm}
         onBpmChange={(bpm) => {
@@ -3393,6 +3546,7 @@ export function MainWorkspace() {
                 setContextMenu({ x: ev.clientX, y: ev.clientY, layer: found });
               }}
               audioRef={audioMetricsRef}
+              globalAudioConfig={globalAudioConfig}
               handRef={handMetricsRef}
               midiRef={midiCCRef}
               mediaResolver={mediaResolver}

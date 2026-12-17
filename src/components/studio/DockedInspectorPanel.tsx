@@ -25,6 +25,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type {
+  AudioMetrics,
   BlendMode,
   FxPreset,
   GeneratorId,
@@ -34,6 +35,7 @@ import type {
   PostFxId,
 } from '../../types/visuals';
 import type { InspectorTabId } from '../../types/layout';
+import type { AudioReactivityPreset } from '../../types/audioReactivity';
 import {
   BLEND_MODES,
   GENERATOR_MAP,
@@ -47,6 +49,7 @@ import { AparienciaPanel } from '../inspector/AparienciaPanel';
 import { EffectsLibraryPanel } from '../inspector/EffectsLibraryPanel';
 import { PolygonInspectorSection } from '../inspector/PolygonInspectorSection';
 import { Object3DInspectorSection } from '../inspector/Object3DInspectorSection';
+import { AudioReactivityTab } from '../inspector/AudioReactivityTab';
 
 interface DockedInspectorPanelProps {
   layer: Layer | null;
@@ -69,12 +72,23 @@ interface DockedInspectorPanelProps {
   onExportLayerJson: (layer: Layer) => void;
   onQuickAddGenerator: (gen: GeneratorId) => void;
   onOpenAddLayer: () => void;
+  // Audio Reactivity per layer
+  audioRef?: React.MutableRefObject<AudioMetrics>;
+  bpm?: number;
+  audioMasterEnabled?: boolean;
+  customAudioPresets?: AudioReactivityPreset[];
+  onSaveAudioPreset?: (preset: AudioReactivityPreset) => void;
+  onRenameAudioPreset?: (id: string, name: string) => void;
+  onDuplicateAudioPreset?: (preset: AudioReactivityPreset) => void;
+  onDeleteAudioPreset?: (id: string) => void;
+  onImportAudioPresets?: (presets: AudioReactivityPreset[]) => void;
 }
 
 const INSPECTOR_TABS: { id: InspectorTabId; label: string }[] = [
   { id: 'transformar', label: 'Transformar' },
   { id: 'apariencia', label: 'Apariencia' },
   { id: 'efectos', label: 'Efectos' },
+  { id: 'audio', label: 'Audio' },
   { id: 'animacion', label: 'Animación' },
   { id: '3d', label: '3D' },
   { id: 'mezcla', label: 'Mezcla' },
@@ -117,6 +131,15 @@ export function DockedInspectorPanel({
   onExportLayerJson,
   onQuickAddGenerator,
   onOpenAddLayer,
+  audioRef,
+  bpm = 124,
+  audioMasterEnabled = true,
+  customAudioPresets = [],
+  onSaveAudioPreset,
+  onRenameAudioPreset,
+  onDuplicateAudioPreset,
+  onDeleteAudioPreset,
+  onImportAudioPresets,
 }: DockedInspectorPanelProps) {
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
   const [replacingMedia, setReplacingMedia] = useState(false);
@@ -264,6 +287,12 @@ export function DockedInspectorPanel({
                 {t.label}
                 {t.id === 'efectos' && layer.fx.length > 0 && (
                   <span className="ml-1 ds-tabular text-[9px] opacity-90">({layer.fx.length})</span>
+                )}
+                {t.id === 'audio' && layer.audioReactivity?.enabled && (
+                  <span
+                    className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#50C878] align-middle"
+                    aria-label="Audio reactivo activo"
+                  />
                 )}
               </button>
             );
@@ -657,6 +686,23 @@ export function DockedInspectorPanel({
             onToggleFavoriteFx={onToggleFavoriteFx}
             onSavePreset={onSaveFxPreset}
             onDeletePreset={onDeleteFxPreset}
+          />
+        )}
+
+        {/* TAB 3B: AUDIO REACTIVITY */}
+        {activeTab === 'audio' && (
+          <AudioReactivityTab
+            layer={layer}
+            audioRef={audioRef}
+            bpm={bpm}
+            masterEnabled={audioMasterEnabled}
+            customPresets={customAudioPresets}
+            onChangeReactivity={(audioReactivity) => onUpdateLayer({ audioReactivity })}
+            onSavePreset={(p) => onSaveAudioPreset?.(p)}
+            onRenamePreset={(id, name) => onRenameAudioPreset?.(id, name)}
+            onDuplicatePreset={(p) => onDuplicateAudioPreset?.(p)}
+            onDeletePreset={(id) => onDeleteAudioPreset?.(id)}
+            onImportPresets={(ps) => onImportAudioPresets?.(ps)}
           />
         )}
 

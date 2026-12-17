@@ -5,6 +5,12 @@ import type {
   Scene,
   TransitionType,
 } from '../types/visuals';
+import type { GlobalAudioReactivityConfig } from '../types/audioReactivity';
+import { DEFAULT_GLOBAL_AUDIO_CONFIG } from '../data/audioReactivityPresets';
+import {
+  sharedAudioReactivityEvaluator,
+  type EvaluatedLayerAudioMod,
+} from './audioReactivityEvaluator';
 import { BLEND_MODES, EFFECTS_MAP, GENERATOR_MAP, createDefaultFlagConfig } from '../data/catalogs';
 import { evaluateModulation, hexToRgbNorm } from '../utils/formatters';
 import { assetUrl } from '../utils/assetUrl';
@@ -49,6 +55,7 @@ export interface CompositorRenderOptions {
   bpm: number;
   audio: AudioMetrics;
   audioReactivity: number;
+  globalAudioConfig?: GlobalAudioReactivityConfig;
   hand: HandMetrics;
   midiCC: Record<number, number>;
   masterOpacity: number;
@@ -340,8 +347,23 @@ export class WebGLCompositor {
     // 2. Render layers bottom-to-top (layers[0] is foreground top, matching "arriba = primer plano")
     const visibleLayers = [...scene.layers].reverse().filter((l) => l.visible);
 
+    const globalAudioCfg = opts.globalAudioConfig ?? DEFAULT_GLOBAL_AUDIO_CONFIG;
+
     for (const layer of visibleLayers) {
-      const audioOn = scene.audioEnabled && layer.audioEnabled;
+      const arMod: EvaluatedLayerAudioMod = sharedAudioReactivityEvaluator.evaluateLayer(
+        layer,
+        opts.audio,
+        globalAudioCfg,
+        opts.timeSec,
+        opts.bpm,
+      );
+      // STRICT RULE: If master is OFF, NO layer reacts to audio; per-layer reactivity only applies when enabled
+      const audioOn =
+        globalAudioCfg.masterEnabled &&
+        scene.audioEnabled &&
+        layer.audioEnabled &&
+        Boolean(layer.audioReactivity?.enabled);
+
       const evalP = (key: keyof Layer['params'], min: number, max: number) =>
         evaluateModulation(
           layer.params[key],
@@ -357,12 +379,74 @@ export class WebGLCompositor {
           opts.midiCC,
         );
 
-      const speed = evalP('speed', 0, 3);
-      const scale = evalP('scale', 0.2, 4);
-      const density = evalP('density', 0.1, 2);
-      const intensity = evalP('intensity', 0, 2);
-      const distortion = evalP('distortion', 0, 2);
-      const colorShift = evalP('colorShift', 0, 1);
+      const baseSpeed = evalP('speed', 0, 3);
+      const baseScale = evalP('scale', 0.2, 4);
+      const baseDensity = evalP('density', 0.1, 2);
+      const baseIntensity = evalP('intensity', 0, 2);
+      const baseDistortion = evalP('distortion', 0, 2);
+      const baseColorShift = evalP('colorShift', 0, 1);
+
+      const speed = Math.max(0, Math.min(4, baseSpeed + arMod.speed * 1.6 + arMod.frequency * 0.8));
+      const scale = Math.max(0.15, Math.min(4.5, baseScale + arMod.zoom * 0.8 + arMod.particleSize * 0.6));
+      const density = Math.max(0.1, Math.min(3, baseDensity + arMod.density * 0.9 + arMod.particles * 0.9));
+      const intensity = Math.max(
+        0,
+        Math.min(
+          2.4,
+          baseIntensity +
+            arMod.brightness * 0.9 +
+            arMod.emission * 0.9 +
+            arMod.contrast * 0.4 +
+            arMod.glow * 0.6 +
+            arMod.pulse * 0.45,
+        ),
+      );
+      const distortion = Math.max(
+        0,
+        Math.min(
+          2.4,
+          baseDistortion +
+            arMod.distortion * 1.1 +
+            arMod.noise * 0.7 +
+            arMod.turbulence * 0.8 +
+            arMod.refraction * 0.7 +
+            arMod.wireframe * 0.9 +
+            arMod.blur * 0.4,
+        ),
+      );
+      const colorShift =
+        (baseColorShift + arMod.hue * 0.8 + arMod.dispersion * 0.5 + arMod.phase * 0.35 + arMod.saturation * 0.15) %
+        1;
+
+      const shakeX = arMod.shake > 0.001 ? Math.sin(opts.timeSec * 47.0) * arMod.shake * 0.08 : 0;
+      const shakeY = arMod.shake > 0.001 ? Math.cos(opts.timeSec * 53.0) * arMod.shake * 0.08 : 0;
+      const orbitX = arMod.orbit > 0.001 ? Math.cos(opts.timeSec * 2.2) * arMod.orbit * 0.28 : 0;
+      const orbitY = arMod.orbit > 0.001 ? Math.sin(opts.timeSec * 2.2) * arMod.orbit * 0.28 : 0;
+      const driftX = arMod.drift > 0.001 ? Math.sin(opts.timeSec * 0.9) * arMod.drift * 0.22 : 0;
+      const driftY = arMod.drift > 0.001 ? Math.cos(opts.timeSec * 0.7) * arMod.drift * 0.16 : 0;
+
+      const effOffsetX =
+        layer.transform.x + arMod.posX * 0.55 + arMod.displacement * 0.35 + arMod.uvOffset * 0.35 + shakeX + orbitX + driftX;
+      const effOffsetY =
+        layer.transform.y + arMod.posY * 0.55 + arMod.uvOffset * 0.2 + shakeY + orbitY + driftY;
+      const effLayerScale = Math.max(
+        0.08,
+        layer.transform.layerScale * (1 + arMod.scale * 0.5 + arMod.pulse * 0.32 + arMod.amplitude * 0.25),
+      );
+      const effContentScale = Math.max(0.08, layer.transform.contentScale * (1 + arMod.zoom * 0.55));
+      const effRotation = layer.transform.rotation + arMod.rotation * 120;
+      const effBoxW = Math.max(0.1, (layer.transform.width ?? 1) * (1 + arMod.scaleX * 0.55));
+      const effBoxH = Math.max(0.1, (layer.transform.height ?? 1) * (1 + arMod.scaleY * 0.55));
+      const effSkewX = (layer.transform.skewX ?? 0) + arMod.skewX * 32 + arMod.cornerDeform * 24;
+      const effSkewY = (layer.transform.skewY ?? 0) + arMod.skewY * 32 - arMod.cornerDeform * 18;
+      const effTiltX = layer.perspective.tiltX + arMod.perspective * 28;
+      const effTiltY = layer.perspective.tiltY + arMod.perspective * 18;
+      const effDepth = Math.min(1, layer.perspective.depth + arMod.perspective * 0.5);
+      const effOpacity = Math.max(
+        0,
+        Math.min(1, layer.perspective.opacity * (arMod.opacity > 0 ? Math.min(1, 0.25 + arMod.opacity) : 1) * (1 + arMod.blendMix * 0.3)),
+      );
+      const effTime = opts.timeSec + arMod.phase * 2.5 + arMod.force * 0.4;
 
       const cA = hexToRgbNorm(layer.palette[0] ?? '#00f5ff');
       const cB = hexToRgbNorm(layer.palette[1] ?? '#7c3aed');
@@ -407,7 +491,7 @@ export class WebGLCompositor {
           gl.bindTexture(gl.TEXTURE_2D, srcFbo.tex);
           gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_mediaTex'), 1);
           gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_hasMedia'), 1);
-          this.bindAparienciaUniforms(this.genProgram, layer);
+          this.bindAparienciaUniforms(this.genProgram, layer, arMod);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
           srcFbo = dstFbo;
           dstFbo = this.fboFxPong;
@@ -463,19 +547,15 @@ export class WebGLCompositor {
           this.bindQuad(packProg);
           // Studio free-transform & homography uniforms
           gl.uniform2f(gl.getUniformLocation(packProg, '_pk_res'), width, height);
-          gl.uniform2f(gl.getUniformLocation(packProg, '_pk_offset'), layer.transform.x, layer.transform.y);
-          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_layerScale'), layer.transform.layerScale);
-          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_contentScale'), layer.transform.contentScale);
-          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_rotation'), (layer.transform.rotation * Math.PI) / 180);
-          gl.uniform2f(
-            gl.getUniformLocation(packProg, '_pk_boxScale'),
-            layer.transform.width ?? 1,
-            layer.transform.height ?? 1,
-          );
+          gl.uniform2f(gl.getUniformLocation(packProg, '_pk_offset'), effOffsetX, effOffsetY);
+          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_layerScale'), effLayerScale);
+          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_contentScale'), effContentScale);
+          gl.uniform1f(gl.getUniformLocation(packProg, '_pk_rotation'), (effRotation * Math.PI) / 180);
+          gl.uniform2f(gl.getUniformLocation(packProg, '_pk_boxScale'), effBoxW, effBoxH);
           gl.uniform2f(
             gl.getUniformLocation(packProg, '_pk_skew'),
-            Math.tan(((layer.transform.skewX ?? 0) * Math.PI) / 180),
-            Math.tan(((layer.transform.skewY ?? 0) * Math.PI) / 180),
+            Math.tan((effSkewX * Math.PI) / 180),
+            Math.tan((effSkewY * Math.PI) / 180),
           );
           const useQuad = layer.transform.quad && !isIdentityQuad(layer.transform.quad);
           gl.uniform1i(gl.getUniformLocation(packProg, '_pk_useQuad'), useQuad ? 1 : 0);
@@ -488,18 +568,18 @@ export class WebGLCompositor {
           );
           gl.uniform3f(
             gl.getUniformLocation(packProg, '_pk_perspective'),
-            layer.perspective.tiltX,
-            layer.perspective.tiltY,
-            layer.perspective.depth,
+            effTiltX,
+            effTiltY,
+            effDepth,
           );
           const uIntLoc = gl.getUniformLocation(packProg, 'uIntensity');
           const uSpdLoc = gl.getUniformLocation(packProg, 'uSpeed');
           const uWireLoc = gl.getUniformLocation(packProg, 'uWireframe');
-          const effTime = uSpdLoc ? opts.timeSec : opts.timeSec * Math.max(0.05, speed);
-          gl.uniform1f(gl.getUniformLocation(packProg, 'uTime'), effTime);
+          const packTime = uSpdLoc ? effTime : effTime * Math.max(0.05, speed);
+          gl.uniform1f(gl.getUniformLocation(packProg, 'uTime'), packTime);
           gl.uniform2f(gl.getUniformLocation(packProg, 'uResolution'), width, height);
           if (uSpdLoc) gl.uniform1f(uSpdLoc, Math.max(0.05, speed));
-          if (uWireLoc) gl.uniform1f(uWireLoc, distortion > 0.65 ? 1.0 : 0.0);
+          if (uWireLoc) gl.uniform1f(uWireLoc, distortion > 0.65 || arMod.wireframe > 0.3 ? 1.0 : 0.0);
           if (uIntLoc) {
             gl.uniform1f(uIntLoc, Math.max(0.05, intensity));
             gl.uniform1f(gl.getUniformLocation(packProg, '_pk_intensity'), 1.0);
@@ -520,13 +600,13 @@ export class WebGLCompositor {
           gl.uniform1f(gl.getUniformLocation(packProg, '_pk_colorShift'), colorShift);
           gl.uniform1i(gl.getUniformLocation(packProg, '_pk_dynamicColor'), layer.dynamicColor ? 1 : 0);
           gl.uniform1f(gl.getUniformLocation(packProg, '_pk_rawTime'), opts.timeSec);
-          this.bindAparienciaUniforms(packProg, layer);
+          this.bindAparienciaUniforms(packProg, layer, arMod);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
       } else {
         this.bindQuad(this.genProgram);
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_genId'), GENERATOR_INDEX[layer.generator] ?? 0);
-        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_time'), opts.timeSec);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_time'), effTime);
         gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_resolution'), width, height);
         gl.uniform4f(
           gl.getUniformLocation(this.genProgram, 'u_audio'),
@@ -547,19 +627,15 @@ export class WebGLCompositor {
         gl.uniform3fv(gl.getUniformLocation(this.genProgram, 'u_colorC'), cC);
         gl.uniform3fv(gl.getUniformLocation(this.genProgram, 'u_colorD'), cD);
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_dynamicColor'), layer.dynamicColor ? 1 : 0);
-        gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_offset'), layer.transform.x, layer.transform.y);
-        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_layerScale'), layer.transform.layerScale);
-        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_contentScale'), layer.transform.contentScale);
-        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_rotation'), (layer.transform.rotation * Math.PI) / 180);
-        gl.uniform2f(
-          gl.getUniformLocation(this.genProgram, 'u_boxScale'),
-          layer.transform.width ?? 1,
-          layer.transform.height ?? 1,
-        );
+        gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_offset'), effOffsetX, effOffsetY);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_layerScale'), effLayerScale);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_contentScale'), effContentScale);
+        gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_rotation'), (effRotation * Math.PI) / 180);
+        gl.uniform2f(gl.getUniformLocation(this.genProgram, 'u_boxScale'), effBoxW, effBoxH);
         gl.uniform2f(
           gl.getUniformLocation(this.genProgram, 'u_skew'),
-          Math.tan(((layer.transform.skewX ?? 0) * Math.PI) / 180),
-          Math.tan(((layer.transform.skewY ?? 0) * Math.PI) / 180),
+          Math.tan((effSkewX * Math.PI) / 180),
+          Math.tan((effSkewY * Math.PI) / 180),
         );
         const useQuad = layer.transform.quad && !isIdentityQuad(layer.transform.quad);
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_useQuad'), useQuad ? 1 : 0);
@@ -578,9 +654,9 @@ export class WebGLCompositor {
         }
         gl.uniform3f(
           gl.getUniformLocation(this.genProgram, 'u_perspective'),
-          layer.perspective.tiltX,
-          layer.perspective.tiltY,
-          layer.perspective.depth,
+          effTiltX,
+          effTiltY,
+          effDepth,
         );
 
         gl.activeTexture(gl.TEXTURE0);
@@ -661,7 +737,7 @@ export class WebGLCompositor {
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_hasMedia'), hasMedia);
         gl.uniform1f(gl.getUniformLocation(this.genProgram, 'u_mediaAspect'), mediaAspect);
         gl.uniform1i(gl.getUniformLocation(this.genProgram, 'u_mediaFitMode'), layer.mediaFit === 'cover' ? 1 : 0);
-        this.bindAparienciaUniforms(this.genProgram, layer);
+        this.bindAparienciaUniforms(this.genProgram, layer, arMod);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
 
@@ -679,7 +755,7 @@ export class WebGLCompositor {
 
       // Blend layerOutput onto scene target via fboTemp
       const blendIdx = BLEND_INDEX[layer.blendMode] ?? 0;
-      this.blendTargets(target, layerOutput, this.fboTemp, blendIdx, layer.perspective.opacity, width, height);
+      this.blendTargets(target, layerOutput, this.fboTemp, blendIdx, effOpacity, width, height);
       this.copyTarget(this.fboTemp, target, width, height);
     }
   }
@@ -876,7 +952,11 @@ export class WebGLCompositor {
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
-  private bindAparienciaUniforms(program: WebGLProgram, layer: Layer): void {
+  private bindAparienciaUniforms(
+    program: WebGLProgram,
+    layer: Layer,
+    arMod?: EvaluatedLayerAudioMod,
+  ): void {
     const gl = this.gl;
     const meta = GENERATOR_MAP[layer.generator];
     const ap = normalizeApariencia(
@@ -888,11 +968,25 @@ export class WebGLCompositor {
     const colA = parseColorToRgbNorm(ap.colorA, [1, 1, 1]);
     const colB = parseColorToRgbNorm(ap.colorB, [1, 1, 1]);
     const bordeCol = parseColorToRgbNorm(ap.borde.color, [1, 1, 1]);
+    const dynBorderThick = ap.borde.grosor + (arMod?.lineThickness ?? 0) * 14;
+    const dynBorderGlow = Math.min(1, ap.borde.brillo + (arMod?.glow ?? 0) * 0.7);
     const allowBorder =
       isBorderSupportedForGeometry(ap.geometria) &&
       ap.borde.soportado &&
       ap.borde.activo &&
-      ap.borde.grosor > 0;
+      dynBorderThick > 0;
+
+    const dynMezcla = Math.max(0, Math.min(1, ap.mezclaDegradado + (arMod?.colorMix ?? 0) * 0.75));
+    const dynInt = Math.max(
+      0,
+      Math.min(
+        2.5,
+        ap.intensidadColor +
+          (arMod?.brightness ?? 0) * 0.65 +
+          (arMod?.emission ?? 0) * 0.55 +
+          (arMod?.glow ?? 0) * 0.35,
+      ),
+    );
 
     const uColorALoc = gl.getUniformLocation(program, 'uColorA');
     const uColorBLoc = gl.getUniformLocation(program, 'uColorB');
@@ -912,14 +1006,14 @@ export class WebGLCompositor {
     if (uColorALoc) gl.uniform3f(uColorALoc, colA[0], colA[1], colA[2]);
     if (uColorBLoc) gl.uniform3f(uColorBLoc, colB[0], colB[1], colB[2]);
     if (uModoLoc) gl.uniform1i(uModoLoc, COLOR_MODE_INDEX[ap.modoColor] ?? 0);
-    if (uAngLoc) gl.uniform1f(uAngLoc, ap.anguloDegradado);
-    if (uMezclaLoc) gl.uniform1f(uMezclaLoc, ap.mezclaDegradado);
-    if (uIntLoc) gl.uniform1f(uIntLoc, ap.intensidadColor);
+    if (uAngLoc) gl.uniform1f(uAngLoc, (ap.anguloDegradado + (arMod?.hue ?? 0) * 180) % 360);
+    if (uMezclaLoc) gl.uniform1f(uMezclaLoc, dynMezcla);
+    if (uIntLoc) gl.uniform1f(uIntLoc, dynInt);
 
     if (uBordeActLoc) gl.uniform1i(uBordeActLoc, allowBorder ? 1 : 0);
     if (uBordeColLoc) gl.uniform3f(uBordeColLoc, bordeCol[0], bordeCol[1], bordeCol[2]);
-    if (uBordeGroLoc) gl.uniform1f(uBordeGroLoc, allowBorder ? ap.borde.grosor : 0);
-    if (uBordeBriLoc) gl.uniform1f(uBordeBriLoc, allowBorder ? ap.borde.brillo : 0);
+    if (uBordeGroLoc) gl.uniform1f(uBordeGroLoc, allowBorder ? dynBorderThick : 0);
+    if (uBordeBriLoc) gl.uniform1f(uBordeBriLoc, allowBorder ? dynBorderGlow : 0);
     if (uBordeRadLoc) gl.uniform1f(uBordeRadLoc, allowBorder ? ap.borde.radio : 0);
     if (uBordeSuaLoc) gl.uniform1f(uBordeSuaLoc, Math.max(0.5, ap.borde.suavizado));
     if (uBordeOpaLoc) gl.uniform1f(uBordeOpaLoc, ap.borde.opacidad);

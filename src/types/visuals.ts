@@ -1,3 +1,10 @@
+import type {
+  AudioAnalysisState,
+  AudioBands7,
+  AudioInputMode,
+  LayerAudioReactivity,
+} from './audioReactivity';
+
 export type WorkspaceMode = 'live' | 'studio';
 
 export type AspectRatio = '16:9' | '4:3' | '9:16' | '3:4' | '1:1';
@@ -544,6 +551,7 @@ export interface Layer {
   polygonConfig?: PolygonConfig;
   object3dConfig?: Object3DConfig;
   apariencia?: LayerApariencia;
+  audioReactivity?: LayerAudioReactivity;
   customGlsl?: string;
   mediaUrl?: string;
   videoUrl?: string;
@@ -692,7 +700,23 @@ export interface AudioMetrics {
   beat: number;
   bins: Uint8Array;
   waveform: Uint8Array;
-  source: 'none' | 'demo' | 'mic' | 'file' | 'studio';
+  source: AudioInputMode;
+  bands?: AudioBands7;
+  rms?: number;
+  peak?: number;
+  energy?: number;
+  centroid?: number;
+  tonal?: number;
+  kick?: number;
+  snare?: number;
+  hihat?: number;
+  onset?: number;
+  bpmPhase?: number;
+  detectedBpm?: number;
+  clipping?: boolean;
+  analysisState?: AudioAnalysisState;
+  manualEnvelope?: number;
+  macroValue?: number;
 }
 
 export interface HandMetrics {
